@@ -96,12 +96,12 @@ function editDurationDigits(digits, key) {
  *
  * Author: eyalgal
  * License: MIT
- * Version: 3.0.0
+ * Version: 3.0.1
  * For more information, visit: https://github.com/eyalgal/simple-timer-card
  */
 
 
-const cardVersion="3.0.0";
+const cardVersion="3.0.1";
 
 const DAY_IN_MS = 86400000;
 const YEAR_IN_MS = 365 * DAY_IN_MS;
@@ -125,6 +125,13 @@ const TIMER_LIST_FEATURE = { CREATE: 1, PAUSE: 2, CANCEL: 4, ADD_TIME: 8, REMOVE
 // The optional companion integration (custom_components/simple_timer_card)
 // keeps timers in Home Assistant and can run an action when they finish.
 const COMPANION_DOMAIN = "simple_timer_card";
+// Services the action wizard never offers. Home Assistant needs a value for
+// the first three without marking a field required; the rest change setup
+// (learn or delete codes, delete a scene) rather than control a device.
+const UNUSABLE_TIMER_SERVICES = new Set([
+  "climate.set_hvac_mode", "climate.set_temperature", "media_player.select_sound_mode",
+  "remote.learn_command", "remote.delete_command", "scene.delete",
+]);
 // The entity state is the number of active timers. If the subscribed cache
 // disagrees for this long, the subscription is assumed stale and is renewed.
 const TIMER_LIST_RESYNC_MS = 3000;
@@ -2770,8 +2777,8 @@ class SimpleTimerCard extends i$2 {
     return steps.length > 1 ? `${text} +${steps.length - 1}` : text;
   }
 
-  // Services the entity's domain offers that need no extra fields, plus the
-  // generic on/off/toggle, so any device and most of its actions can be picked.
+  // Services of the entity's own domain that it supports and that need no
+  // extra fields, so a timer never saves an action that cannot run.
   _servicesForEntity(entityId) {
     const domain = String(entityId || "").split(".")[0];
     if (!domain) return [];
@@ -2781,14 +2788,34 @@ class SimpleTimerCard extends i$2 {
       const fields = desc?.fields || {};
       // Skip domain-wide services such as reload, which take no target.
       if (desc && !desc.target && !fields.entity_id) continue;
+      if (UNUSABLE_TIMER_SERVICES.has(`${domain}.${name}`)) continue;
+      // Services that only return data cannot run as a timer action.
+      if (desc?.response && desc.response.optional === false) continue;
       const needsInput = Object.entries(fields).some(([key, f]) => f?.required && key !== "entity_id");
-      if (!needsInput) out.push(`${domain}.${name}`);
-    }
-    for (const generic of ["homeassistant.turn_on", "homeassistant.turn_off", "homeassistant.toggle"]) {
-      const short = generic.split(".")[1];
-      if (!out.includes(`${domain}.${short}`)) out.push(generic);
+      if (needsInput || !SimpleTimerCard.prototype._entityMatchesTarget.call(this, entityId, desc?.target)) continue;
+      out.push(`${domain}.${name}`);
     }
     return out;
+  }
+
+  // Whether an entity passes a service's target filter, the way Home
+  // Assistant's own pickers decide it: any filter may match, and a feature
+  // list matches when the entity has any of those feature bits.
+  _entityMatchesTarget(entityId, target) {
+    const filters = target?.entity ? [].concat(target.entity) : [];
+    if (!filters.length) return true;
+    const domain = String(entityId).split(".")[0];
+    const attrs = this.hass?.states?.[entityId]?.attributes || {};
+    const features = Number(attrs.supported_features) || 0;
+    const platform = this.hass?.entities?.[entityId]?.platform;
+    return filters.some((f) => {
+      if (!f || typeof f !== "object") return true;
+      if (f.domain && ![].concat(f.domain).includes(domain)) return false;
+      if (f.integration && platform !== f.integration) return false;
+      if (f.device_class && ![].concat(f.device_class).includes(attrs.device_class)) return false;
+      if (f.supported_features != null && ![].concat(f.supported_features).some((bit) => (features & Number(bit)) !== 0)) return false;
+      return true;
+    });
   }
 
   // Entities that can be the target of a timer action, best matches first.
@@ -7523,7 +7550,8 @@ _pinnedTimerValueChanged(ev, index) {
     const current = service
       ? (String(service).includes(".") ? service : `${String(entity).split(".")[0]}.${service}`)
       : (services.find((sv) => sv.endsWith(".turn_off")) || services[0] || "");
-    const serviceOptions = services.map((value) => ({ value, label: card._serviceLabel.call(this, value) }));
+    const serviceOptions = [...(current && !services.includes(current) ? [current] : []), ...services]
+      .map((value) => ({ value, label: card._serviceLabel.call(this, value) }));
     return b`
       <ha-select label="When it ends" naturalMenuWidth fixedMenuPosition .value=${type} .options=${types}
         @selected=${(e) => { e.stopPropagation(); setType(e?.detail?.value ?? e.target.value); }}

@@ -90,9 +90,56 @@ test("a typed command becomes a companion timer, once", async () => {
   assert.equal(ws.length, 1, "a plain timer afterwards does not go to the companion");
 });
 
+test("the action list only offers actions the device supports and that can run without a value", () => {
+  const climate = (features) => [{ domain: ["climate"], supported_features: features }];
+  const { card } = makeCard({}, {
+    states: {
+      "climate.upstairs": { state: "heat_cool", attributes: { supported_features: 399, hvac_modes: ["off", "heat", "cool", "heat_cool"] } },
+      "climate.basic": { state: "heat", attributes: { supported_features: 1 } },
+      "cover.blinds": { state: "open", attributes: { supported_features: 15 } },
+      "media_player.tv": { state: "on", attributes: { supported_features: 0x30000 | 0x180 } },
+      "scene.movie": { state: "scening", attributes: {} },
+      "lock.door": { state: "locked", attributes: { supported_features: 0 } },
+    },
+  });
+  card.hass.services = {
+    climate: {
+      turn_on: { target: { entity: climate([256]) }, fields: {} },
+      turn_off: { target: { entity: climate([128]) }, fields: {} },
+      toggle: { target: { entity: climate([128, 256]) }, fields: {} },
+      set_hvac_mode: { target: { entity: [{ domain: ["climate"] }] }, fields: { hvac_mode: { selector: { state: {} } } } },
+      set_temperature: { target: { entity: climate([1, 2]) }, fields: { temperature: { selector: { number: {} } } } },
+      set_fan_mode: { target: { entity: climate([8]) }, fields: { fan_mode: { required: true } } },
+    },
+    cover: {
+      open_cover: { target: { entity: [{ domain: ["cover"], supported_features: [1] }] }, fields: {} },
+      open_cover_tilt: { target: { entity: [{ domain: ["cover"], supported_features: [16] }] }, fields: {} },
+    },
+    media_player: {
+      turn_off: { target: { entity: [{ domain: ["media_player"], supported_features: [256] }] }, fields: {} },
+      browse_media: { target: { entity: [{ domain: ["media_player"], supported_features: [131072] }] }, fields: {}, response: { optional: false } },
+      select_sound_mode: { target: { entity: [{ domain: ["media_player"], supported_features: [65536] }] }, fields: { sound_mode: {} } },
+    },
+    scene: {
+      turn_on: { target: { entity: [{ domain: ["scene"] }] }, fields: {} },
+      delete: { target: { entity: [{ integration: "homeassistant", domain: ["scene"] }] }, fields: {} },
+    },
+    lock: {
+      lock: { target: { entity: [{ domain: ["lock"] }] }, fields: {} },
+      open: { target: { entity: [{ domain: ["lock"], supported_features: [1] }] }, fields: {} },
+    },
+  };
+  assert.deepEqual(card._servicesForEntity("climate.upstairs"), ["climate.turn_on", "climate.turn_off", "climate.toggle"]);
+  assert.deepEqual(card._servicesForEntity("climate.basic"), [], "no turn on/off support, and no generic fallback that would do nothing");
+  assert.deepEqual(card._servicesForEntity("cover.blinds"), ["cover.open_cover"], "no tilt actions without tilt");
+  assert.deepEqual(card._servicesForEntity("media_player.tv"), ["media_player.turn_off"]);
+  assert.deepEqual(card._servicesForEntity("scene.movie"), ["scene.turn_on"]);
+  assert.deepEqual(card._servicesForEntity("lock.door"), ["lock.lock"]);
+});
+
 test("any device action becomes a Home Assistant action list", async () => {
   const { card, ws } = makeCard();
-  assert.deepEqual(card._servicesForEntity("fan.air_purifier"), ["fan.turn_on", "fan.turn_off", "homeassistant.toggle"]);
+  assert.deepEqual(card._servicesForEntity("fan.air_purifier"), ["fan.turn_on", "fan.turn_off"]);
   card._setActionDraft({ mode: "device", entity: "fan.air_purifier", service: "fan.turn_off" });
   card._createAndSaveTimer(600, "Purifier");
   await flush();
