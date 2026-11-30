@@ -1063,6 +1063,12 @@ device_timers:                      # Optional one-tap quick actions.
   - entity: light.porch
     service: turn_on
     name: Porch light on
+  - entity: climate.upstairs        # An action that needs a value.
+    service: climate.set_temperature
+    data:
+      hvac_mode: cool
+      temperature: 72
+    name: Cool to 72
   - command: lock the front door
     name: Lock up
   - announce: media_player.kitchen_echo   # Speak when the timer ends.
@@ -1083,7 +1089,11 @@ one link: **Do something when it ends**. It opens a short wizard:
    pick one of your quick actions.
 2. For a device, search by name or room. Each result shows its area, device,
    model and entity ID, so similar names are easy to tell apart. Then pick what
-   it should do: turn on, turn off, open, lock and so on.
+   it should do: turn on, turn off, open, lock and so on. Actions that need a
+   value ask for it next, with the choices and range of that device: a mode
+   (*Set HVAC mode → Cool*), a number (*Set position → 40%*), or for a
+   thermostat a mode and temperature together (*Cool to 72 °F*). Only actions
+   the device supports are listed.
 3. For an announcement, pick any speaker, then optionally type what to say.
    Without a message it says *"Laundry is done"* for a named timer, or *"Your
    timer is done"*.
@@ -1091,7 +1101,9 @@ one link: **Do something when it ends**. It opens a short wizard:
 The panel then shows the choice as one pill, for example
 *Lock · Car, Driveway*. Tap it to change it, or × to remove it. The choice
 applies to that one timer. A command is checked before the timer starts, to
-make sure Home Assistant understands it.
+make sure Home Assistant understands it, and the integration checks that a
+device action can run, so a mistake shows when you start the timer instead of
+when it ends.
 
 A timer that does something when it ends always runs in the integration, even
 on a card that saves its other timers in this browser or MQTT. Such a card shows
@@ -1099,14 +1111,15 @@ the timers it started there, and not the integration's other timers. List the
 integration's entity, or use `storage: integration`, to show them all.
 
 While the timer runs, its row shows what will happen, for example
-*12:34 · then Turn off Air purifier*. **Cancel** stops the timer without
+*12:34 · then Turn off Air purifier* or *then Upstairs: Cool to 72 °F*. Values
+show with integration v1.1 or later. **Cancel** stops the timer without
 running the action, **Finish** runs it now, and **Snooze** and **Restart** keep
 it.
 
 | Name | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
-| `device_timers` | list | none | Quick actions. Each entry is `entity` with an optional `service` (default `turn_off`; a name such as `open_cover` or a full action such as `cover.open_cover`), `command`, or `announce` with an optional `message`. All accept `name` and `icon`. |
-| `on_finish` | object | none | On a pinned timer: `entity` and `service`, `command`, `announce` and `message`, or `actions` (a Home Assistant action list). |
+| `device_timers` | list | none | Quick actions. Each entry is `entity` with an optional `service` (default `turn_off`; a name such as `open_cover` or a full action such as `cover.open_cover`) and `data` for its value (`hvac_mode: cool`, `position: 40`), `command`, or `announce` with an optional `message`. All accept `name` and `icon`. |
+| `on_finish` | object | none | On a pinned timer: `entity`, `service` and `data`, `command`, `announce` and `message`, or `actions` (a Home Assistant action list). |
 | `action_timers` | boolean | `true` | Set `false` to hide **Do something when it ends**. |
 
 Announcements go through the integration's `simple_timer_card.announce`
