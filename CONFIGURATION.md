@@ -376,8 +376,8 @@ auto_dismiss_writable: false
 | Name                              | Type    | Default                | Description                                                                                  |
 | --------------------------------- | ------- | ---------------------- | -------------------------------------------------------------------------------------------- |
 | `default_new_timer_duration_mins` | number  | `15`                   | Starting value (in minutes) for the **Custom timer** +/- buttons. Set `0` to start empty. Keypad entry always starts at zero. |
-| `custom_timer_input`             | string  | `stepper`              | Custom input: `stepper` (+/- buttons) or `keypad`. Located under **Timer input** in the editor. |
-| `show_timer_input_selector`       | boolean | `false`                | Show the optional Buttons / Keypad switch on the card. When hidden, use the configured `custom_timer_input`. |
+| `custom_timer_input`             | string  | `stepper`              | Custom input: `stepper` (+/- buttons), `keypad`, or `end_time` (a date and time the timer ends at). Located under **Timer input** in the editor. |
+| `show_timer_input_selector`       | boolean | `false`                | Show the optional Buttons / Keypad / End time switch on the card. When hidden, use the configured `custom_timer_input`. |
 | `snooze_duration`                 | number  | `5`                    | Minutes added when the user taps **Snooze** on an expired timer                              |
 | `default_timer_icon`              | string  | `mdi:timer-outline`    | Default icon for entities that do not specify one                                            |
 | `default_timer_color`             | string  | `var(--primary-color)` | Default color for entities that do not specify one (any CSS color or HA variable)            |
@@ -425,10 +425,26 @@ show_timer_input_selector: false
 ```
 
 Enable **Show input switch on card**, or set `show_timer_input_selector: true`,
-to let users switch between **Buttons / Keypad** while entering a timer. It works
+to let users switch between **Buttons / Keypad / End time** while entering a timer. It works
 in both layouts, including when adding another timer while one is running.
 Switching keeps the duration and timer name, does not change saved configuration
 or storage keys, and lasts until the card is recreated.
+
+### End time
+
+With **End time** (`custom_timer_input: end_time`), you pick the date and time
+the timer should end, for example to turn the heater off at 1:15 PM or water the
+garden tomorrow morning. The card shows how far away that is (*1:15 PM · in
+2h 25m*); a time that already passed today means tomorrow. The timer then runs
+like any other, so it can [do something when it ends](#-companion-integration).
+
+Its row shows when it ends (*02:24:55 · ends 1:15 PM*). While it is paused it
+shows when it would end if resumed now, which moves forward as it waits. A
+timer you don't name is called after its end (*Until 1:15 PM*), and that name
+follows the end when it is paused or changed. Tap the
+timer to change its end time. Changing it works for timers kept in this browser,
+in MQTT, in a text helper, and in the [integration](#-companion-integration) or
+another timer list that can add and subtract time.
 
 - **Buttons** keeps the existing `minute_buttons` increments and starts at
   `default_new_timer_duration_mins` (15 by default).

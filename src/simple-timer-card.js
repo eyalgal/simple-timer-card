@@ -13,7 +13,7 @@ import { html, LitElement, css } from "lit";
 import { html as shtml, literal } from "lit/static-html.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
-import { MAX_TIMER_SECONDS, normalizeTimerInput, durationDigitFields, durationDigitsToSeconds, secondsToDurationDigits, editDurationDigits } from "./duration-input.js";
+import { MAX_TIMER_SECONDS, TIMER_INPUTS, normalizeTimerInput, durationDigitFields, durationDigitsToSeconds, secondsToDurationDigits, editDurationDigits } from "./duration-input.js";
 
 const cardVersion="3.1.0";
 
@@ -265,6 +265,7 @@ const TRANSLATIONS = {
     quick_actions: "Quick actions", search_devices: "Search by name or room", what_to_do: "What should it do?",
     type_to_search: "Type a name or room to find a device", back: "Back", done: "Done",
     keep_mode: "Keep mode", mode_to_temp: "{mode} to {temp}", value_on: "On", value_off: "Off", temp_low: "Heat to", temp_high: "Cool to",
+    input_end_time: "End time", ends_at: "ends {time}", would_end_at: "would end {time}", until_time: "Until {time}", in_time: "in {t}", end_time_past: "Pick a time in the future",
     close: "Close",
   },
   de: {
@@ -315,6 +316,7 @@ const TRANSLATIONS = {
     quick_actions: "Schnellaktionen", search_devices: "Nach Name oder Raum suchen", what_to_do: "Was soll passieren?",
     type_to_search: "Name oder Raum eingeben, um ein Gerät zu finden", back: "Zurück", done: "Fertig",
     keep_mode: "Modus beibehalten", mode_to_temp: "{mode} auf {temp}", value_on: "An", value_off: "Aus", temp_low: "Heizen auf", temp_high: "Kühlen auf",
+    input_end_time: "Endzeit", ends_at: "endet {time}", would_end_at: "würde {time} enden", until_time: "Bis {time}", in_time: "in {t}", end_time_past: "Wähle eine Zeit in der Zukunft",
     close: "Schließen",
   },
   es: {
@@ -365,6 +367,7 @@ const TRANSLATIONS = {
     quick_actions: "Acciones rápidas", search_devices: "Buscar por nombre o habitación", what_to_do: "¿Qué debe hacer?",
     type_to_search: "Escribe un nombre o una habitación para encontrar un dispositivo", back: "Atrás", done: "Listo",
     keep_mode: "Mantener el modo", mode_to_temp: "{mode} a {temp}", value_on: "Encendido", value_off: "Apagado", temp_low: "Calentar a", temp_high: "Enfriar a",
+    input_end_time: "Hora de fin", ends_at: "termina {time}", would_end_at: "terminaría {time}", until_time: "Hasta {time}", in_time: "en {t}", end_time_past: "Elige una hora futura",
     close: "Cerrar",
   },
   da: {
@@ -415,6 +418,7 @@ const TRANSLATIONS = {
     quick_actions: "Hurtige handlinger", search_devices: "Søg efter navn eller rum", what_to_do: "Hvad skal der ske?",
     type_to_search: "Skriv et navn eller rum for at finde en enhed", back: "Tilbage", done: "Færdig",
     keep_mode: "Behold tilstand", mode_to_temp: "{mode} til {temp}", value_on: "Til", value_off: "Fra", temp_low: "Varm til", temp_high: "Køl til",
+    input_end_time: "Sluttid", ends_at: "slutter {time}", would_end_at: "ville slutte {time}", until_time: "Indtil {time}", in_time: "om {t}", end_time_past: "Vælg et tidspunkt i fremtiden",
     close: "Luk",
   },
   it: {
@@ -465,6 +469,7 @@ const TRANSLATIONS = {
     quick_actions: "Azioni rapide", search_devices: "Cerca per nome o stanza", what_to_do: "Cosa deve fare?",
     type_to_search: "Scrivi un nome o una stanza per trovare un dispositivo", back: "Indietro", done: "Fatto",
     keep_mode: "Mantieni la modalità", mode_to_temp: "{mode} a {temp}", value_on: "Acceso", value_off: "Spento", temp_low: "Riscalda a", temp_high: "Raffresca a",
+    input_end_time: "Ora di fine", ends_at: "finisce {time}", would_end_at: "finirebbe {time}", until_time: "Fino a {time}", in_time: "tra {t}", end_time_past: "Scegli un orario futuro",
     close: "Chiudi",
   },
   fr: {
@@ -515,6 +520,7 @@ const TRANSLATIONS = {
     quick_actions: "Actions rapides", search_devices: "Rechercher par nom ou pièce", what_to_do: "Que doit-il se passer ?",
     type_to_search: "Saisissez un nom ou une pièce pour trouver un appareil", back: "Retour", done: "Terminé",
     keep_mode: "Garder le mode", mode_to_temp: "{mode} à {temp}", value_on: "Activé", value_off: "Désactivé", temp_low: "Chauffer à", temp_high: "Refroidir à",
+    input_end_time: "Heure de fin", ends_at: "se termine {time}", would_end_at: "se terminerait {time}", until_time: "Jusqu’à {time}", in_time: "dans {t}", end_time_past: "Choisissez une heure à venir",
     close: "Fermer",
   },
   he: {
@@ -565,6 +571,7 @@ const TRANSLATIONS = {
     quick_actions: "פעולות מהירות", search_devices: "חיפוש לפי שם או חדר", what_to_do: "מה לעשות?",
     type_to_search: "יש להקליד שם או חדר כדי למצוא מכשיר", back: "חזרה", done: "סיום",
     keep_mode: "להשאיר את המצב", mode_to_temp: "{mode} ל-{temp}", value_on: "פועל", value_off: "כבוי", temp_low: "חימום ל", temp_high: "קירור ל",
+    input_end_time: "שעת סיום", ends_at: "מסתיים {time}", would_end_at: "היה מסתיים {time}", until_time: "עד {time}", in_time: "בעוד {t}", end_time_past: "יש לבחור זמן עתידי",
     close: "סגירה",
   },
   pl: {
@@ -615,6 +622,7 @@ const TRANSLATIONS = {
     quick_actions: "Szybkie akcje", search_devices: "Szukaj po nazwie lub pokoju", what_to_do: "Co ma się stać?",
     type_to_search: "Wpisz nazwę lub pokój, aby znaleźć urządzenie", back: "Wstecz", done: "Gotowe",
     keep_mode: "Zachowaj tryb", mode_to_temp: "{mode} do {temp}", value_on: "Wł.", value_off: "Wył.", temp_low: "Grzej do", temp_high: "Chłodź do",
+    input_end_time: "Godzina końca", ends_at: "kończy się {time}", would_end_at: "skończyłby się {time}", until_time: "Do {time}", in_time: "za {t}", end_time_past: "Wybierz przyszłą godzinę",
     close: "Zamknij",
   },
   nl: {
@@ -665,6 +673,7 @@ const TRANSLATIONS = {
     quick_actions: "Snelle acties", search_devices: "Zoeken op naam of ruimte", what_to_do: "Wat moet er gebeuren?",
     type_to_search: "Typ een naam of ruimte om een apparaat te vinden", back: "Terug", done: "Klaar",
     keep_mode: "Modus behouden", mode_to_temp: "{mode} op {temp}", value_on: "Aan", value_off: "Uit", temp_low: "Verwarmen tot", temp_high: "Koelen tot",
+    input_end_time: "Eindtijd", ends_at: "eindigt {time}", would_end_at: "zou eindigen {time}", until_time: "Tot {time}", in_time: "over {t}", end_time_past: "Kies een tijd in de toekomst",
     close: "Sluiten",
   },
   sv: {
@@ -715,6 +724,7 @@ const TRANSLATIONS = {
     quick_actions: "Snabbåtgärder", search_devices: "Sök på namn eller rum", what_to_do: "Vad ska hända?",
     type_to_search: "Skriv ett namn eller rum för att hitta en enhet", back: "Tillbaka", done: "Klar",
     keep_mode: "Behåll läge", mode_to_temp: "{mode} till {temp}", value_on: "På", value_off: "Av", temp_low: "Värm till", temp_high: "Kyl till",
+    input_end_time: "Sluttid", ends_at: "slutar {time}", would_end_at: "skulle sluta {time}", until_time: "Till {time}", in_time: "om {t}", end_time_past: "Välj en tid i framtiden",
     close: "Stäng",
   }
 };
@@ -735,6 +745,7 @@ class SimpleTimerCard extends LitElement {
       _customSecs: { state: true },
       _activeSecs: { state: true },
       _timerInputMode: { state: true },
+      _endTimeInput: { state: true },
       _keypadDigits: { state: true },
       _editingTimerId: { state: true },
       _editDuration: { state: true },
@@ -839,6 +850,7 @@ class SimpleTimerCard extends LitElement {
     this._customSecs = { horizontal: 15 * 60, vertical: 15 * 60 };
     this._activeSecs = { fill: 10 * 60, bar: 10 * 60 };
     this._timerInputMode = "stepper";
+    this._endTimeInput = {};
     this._keypadDigits = {};
     this._initializedDurationInputs = new Set();
     this._showingCustomName = {};
@@ -2356,9 +2368,11 @@ class SimpleTimerCard extends LitElement {
         idle: false,
         finished: false,
       };
-      for (const key of ["pinned_id", "buttons", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed"]) {
+      for (const key of ["pinned_id", "buttons", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed", "end_time"]) {
         if (meta[key] !== undefined) timer[key] = meta[key];
       }
+      // Named after its end time only when nothing else names it.
+      if (meta.end_time && meta.auto_label && !name && !actionText) timer.auto_label = true;
       if (status === "paused") {
         const remainingMs = Math.max(0, Number(item.paused_remaining ?? item.remaining) || 0) * 1000;
         out.push({ ...timer, paused: true, end: remainingMs, remaining_ms: remainingMs });
@@ -3345,7 +3359,7 @@ class SimpleTimerCard extends LitElement {
 
   _timerListMetaFromOverrides(overrides = {}) {
     const meta = {};
-    for (const key of ["pinned_id", "icon", "color", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed"]) {
+    for (const key of ["pinned_id", "icon", "color", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed", "end_time", "auto_label"]) {
       if (overrides[key] !== undefined && overrides[key] !== null && overrides[key] !== "") meta[key] = overrides[key];
     }
     if (Array.isArray(overrides.buttons) && overrides.buttons.length) meta.buttons = overrides.buttons;
@@ -3801,9 +3815,14 @@ class SimpleTimerCard extends LitElement {
           ? Math.max(0, Math.min(100, ((durationMs - remainingMs) / durationMs) * 100))
           : 0);
 
+      // "Until 1:15 PM" follows the end as it is paused or changed.
+      const autoEnd = t.end_time && t.auto_label && !t.count_up && !t.idle;
+      const endsAt = t.finished || (autoEnd && remainingMs <= 0) ? (endTs || t.end) : now3 + remainingMs;
+      const autoLabel = autoEnd && Number.isFinite(endsAt) ? this._localize("until_time").replace("{time}", this._formatEndClock(endsAt)) : null;
       return {
         ...t,
-        name: t.name || t.label,
+        ...(autoLabel ? { label: autoLabel } : {}),
+        name: autoLabel || t.name || t.label,
         duration_ms: durationMs,
         start_ts: startTs,
         end_ts: endTs,
@@ -5052,6 +5071,7 @@ class SimpleTimerCard extends LitElement {
     if (type !== "tap") return;
     if (ctx.cardLevel) return;
     if (ctx.canEdit && ctx.isIdle) this._openTimerEditor(ctx.timer);
+    else if (this._canEditEndTime(ctx.timer)) this._openEndTimeEditor(ctx.timer);
   }
 
   _fireAction(action, ctx) {
@@ -5482,6 +5502,7 @@ class SimpleTimerCard extends LitElement {
     const seconds = this._defaultCustomTimerSeconds();
     this._setDurationSeconds(which, seconds);
     this._keypadDigits = { ...this._keypadDigits, [which]: secondsToDurationDigits(seconds) };
+    this._endTimeInput = { ...this._endTimeInput, [which]: this._defaultEndTimeParts() };
     this._initializedDurationInputs.delete(which);
   }
 
@@ -5528,8 +5549,177 @@ class SimpleTimerCard extends LitElement {
     }
   }
 
+  // === End time input (v3.1.0) ===
+  //
+  // A timer can be set to end at a time of day. The duration is worked out
+  // when it starts, so it ends at that time, and like any timer it can run
+  // an action when it ends.
+
+  _localDateTimeParts(ms) {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, "0");
+    return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+  }
+
+  // The default length from now, rounded up to the next five minutes.
+  _defaultEndTimeParts() {
+    const minutes = parseInt(this._config?.default_new_timer_duration_mins, 10);
+    const ahead = (Number.isFinite(minutes) && minutes > 0 ? minutes : 15) * 60000;
+    const step = 5 * 60000;
+    return this._localDateTimeParts(Math.ceil((Date.now() + ahead) / step) * step);
+  }
+
+  _endTimeParts(which) {
+    return this._endTimeInput?.[which] || this._defaultEndTimeParts();
+  }
+
+  _endTimeMs(parts) {
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parts?.date || "");
+    const t = /^(\d{2}):(\d{2})/.exec(parts?.time || "");
+    if (!d || !t) return NaN;
+    return new Date(+d[1], +d[2] - 1, +d[3], +t[1], +t[2], 0, 0).getTime();
+  }
+
+  // Rounded up, so the timer never ends before the chosen minute.
+  _endTimeSeconds(which) {
+    return Math.ceil((this._endTimeMs(this._endTimeParts(which)) - Date.now()) / 1000);
+  }
+
+  // A time that already passed today means tomorrow.
+  _withEndTimePart(parts, key, value) {
+    if (!value) return parts;
+    const next = { ...parts, [key]: value };
+    const now = new Date();
+    if (key === "time" && next.date === this._localDateTimeParts(now.getTime()).date && this._endTimeMs(next) <= now.getTime()) {
+      next.date = this._localDateTimeParts(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()).date;
+    }
+    return next;
+  }
+
+  _setEndTimePart(which, key, value) {
+    this._initializedDurationInputs.add(which);
+    this._endTimeInput = { ...this._endTimeInput, [which]: this._withEndTimePart(this._endTimeParts(which), key, value) };
+  }
+
+  // "7:30 AM", "tomorrow 7:30 AM", "Tue 7:30 AM" or "Dec 24, 7:30 AM",
+  // in Home Assistant's 12 or 24 hour setting.
+  _formatEndClock(ms) {
+    const lang = this.hass?.locale?.language || this.hass?.language || "en";
+    const format = this.hass?.locale?.time_format;
+    const hour12 = format === "12" ? true : (format === "24" ? false : undefined);
+    const date = new Date(ms);
+    const now = new Date();
+    const time = new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit", hour12 }).format(date);
+    const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((dayStart(date) - dayStart(now)) / DAY_IN_MS);
+    if (days === 0) return time;
+    if (days === 1) return `${new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(1, "day")} ${time}`;
+    if (days > 1 && days < 7) return `${new Intl.DateTimeFormat(lang, { weekday: "short" }).format(date)} ${time}`;
+    return `${new Intl.DateTimeFormat(lang, { month: "short", day: "numeric" }).format(date)}, ${time}`;
+  }
+
+  _renderEndTimeFields(parts, onChange) {
+    const end = this._endTimeMs(parts);
+    const seconds = Math.round((end - Date.now()) / 1000);
+    const today = this._localDateTimeParts(Date.now()).date;
+    // Changes apply on change, not input, so a half-typed time is not reset
+    // while the card re-renders.
+    return html`
+      <div class="end-time-entry">
+        <div class="end-time-fields">
+          <input class="text-input end-time-input" type="date" .value=${parts.date} min=${today}
+            aria-label=${this._localize("input_end_time")} @change=${(e) => onChange("date", e.target.value)}>
+          <input class="text-input end-time-input" type="time" .value=${parts.time}
+            aria-label=${this._localize("input_end_time")} @change=${(e) => onChange("time", e.target.value)}>
+        </div>
+        <div class="end-time-preview" aria-live="polite">
+          ${seconds > 0
+            ? `${this._formatEndClock(end)} · ${this._localize("in_time").replace("{t}", this._formatTimeUntil(seconds))}`
+            : this._localize("end_time_past")}
+        </div>
+      </div>
+    `;
+  }
+
+  // "45m", "2h 15m" or "3d 4h", to the nearest minute.
+  _formatTimeUntil(seconds) {
+    const minutes = Math.max(1, Math.round(seconds / 60));
+    const [d, h, m] = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
+    const parts = d ? [[d, "d"], [h, "h"]] : (h ? [[h, "h"], [m, "m"]] : [[m, "m"]]);
+    return parts.filter(([n], i) => n || i === 0).map(([n, unit]) => `${n}${this._localize(unit)}`).join(" ");
+  }
+
+  _canEditEndTime(t) {
+    if (!t?.end_time || t.finished || t.idle || t.count_up || !(Number(t.remaining) > 0)) return false;
+    if (t.source === "timer_list") return t.supports?.extend === true;
+    return ["local", "mqtt", "helper"].includes(t.source);
+  }
+
+  _openEndTimeEditor(t) {
+    const parts = this._localDateTimeParts(Date.now() + (Number(t.remaining) || 0));
+    this._endTimeEdit = parts;
+    this._endTimeEditStart = parts;
+    this._editingEndTime = true;
+    this._editingTimerId = t.id;
+    this.requestUpdate();
+  }
+
+  _renderEndTimeEditor(t, style) {
+    const baseClasses = style.startsWith("fill_")
+      ? "card item editor-row"
+      : (style === "circle_vertical" ? "item vtile editor-row" : "item bar editor-row");
+    const valid = this._endTimeMs(this._endTimeEdit) > Date.now();
+    return html`
+      <li class="${baseClasses}" style="--tcolor:${t.color || "var(--primary-color)"}; cursor: default;">
+        <div class="editor-container">
+          <div class="end-time-title">${t.label || t.name || ""}</div>
+          ${this._renderEndTimeFields(this._endTimeEdit, (key, value) => { this._endTimeEdit = this._withEndTimePart(this._endTimeEdit, key, value); this.requestUpdate(); })}
+          <div class="picker-actions">
+            <button class="btn btn-ghost" @click=${() => this._cancelEdit()}>${this._localize("cancel")}</button>
+            <button class="btn btn-primary" ?disabled=${!valid} @click=${() => this._saveEndTime(t)}>${this._localize("save")}</button>
+          </div>
+        </div>
+      </li>
+    `;
+  }
+
+  _saveEndTime(t) {
+    const parts = this._endTimeEdit;
+    const unchanged = parts?.date === this._endTimeEditStart?.date && parts?.time === this._endTimeEditStart?.time;
+    const end = this._endTimeMs(parts);
+    this._cancelEdit();
+    // Unchanged fields would drop the seconds of the current end time.
+    if (!unchanged && end > Date.now()) this._setTimerEndTime(t, end);
+  }
+
+  // Moves a timer's end. A paused timer keeps that much time left.
+  _setTimerEndTime(t, endMs) {
+    const now = Date.now();
+    const remaining = Math.max(1000, endMs - now);
+    const elapsed = Math.max(0, (Number(t.duration) || 0) - (Number(t.remaining) || 0));
+    if (t.source === "timer_list") {
+      if (!t.supports?.extend) return this._timerListUnsupported();
+      const delta = Math.round((remaining - (Number(t.remaining) || 0)) / 1000);
+      if (!delta) return;
+      this._callTimerListService(t, delta > 0 ? "add_time" : "subtract_time", { duration: this._formatDurationForService(Math.abs(delta)) });
+      return;
+    }
+    const updates = t.paused
+      ? { remaining_ms: remaining, duration: elapsed + remaining }
+      : { end_ts: now + remaining, duration: elapsed + remaining };
+    if (t.source === "helper") {
+      this._mutateHelper(t.source_entity, (data) => {
+        const timer = data.timers.find((x) => x.id === t.id);
+        if (timer) Object.assign(timer, updates);
+      });
+    } else if (["local", "mqtt"].includes(t.source)) {
+      this._updateTimerInStorage(t.id, updates, t.source);
+    }
+    this.requestUpdate();
+  }
+
   _canStartCustomTimer(which) {
-    const seconds = this._durationSeconds(which);
+    const seconds = this._timerInputMode === "end_time" ? this._endTimeSeconds(which) : this._durationSeconds(which);
     return Number.isFinite(seconds) && seconds > 0 && seconds <= MAX_TIMER_SECONDS;
   }
 
@@ -5559,7 +5749,9 @@ class SimpleTimerCard extends LitElement {
   }
 
 
-  _createAndSaveTimer(secs, label) {
+  // endTime marks a timer started for a time of day ("ends 7:30 AM"), so
+  // its row shows the end time and tapping it changes the end time.
+  _createAndSaveTimer(secs, label, { endTime = false } = {}) {
     const secsNum = Number(secs);
     if (!Number.isFinite(secsNum) || secsNum <= 0) return;
 
@@ -5568,21 +5760,22 @@ class SimpleTimerCard extends LitElement {
     if (!validation.valid) return;
     if (this._isActionThrottled("create_timer", "global", 500)) return;
 
+    const endMeta = endTime ? { end_time: true, ...(label && String(label).trim() ? {} : { auto_label: true }) } : {};
     const finalLabel = label && String(label).trim()
       ? this._sanitizeText(String(label).trim())
-      : this._formatTimerLabel(secsNum);
+      : (endTime ? this._localize("until_time").replace("{time}", this._formatEndClock(Date.now() + durationMs)) : this._formatTimerLabel(secsNum));
     const userLabel = label && String(label).trim() ? this._sanitizeText(String(label).trim()) : "";
 
     const actionSpec = this._actionPickerEnabled() ? this._actionDraftSpec() : null;
     if (actionSpec) {
       // An action applies to this one timer, so a later plain timer has none.
-      const started = this._createActionTimer(actionSpec, durationMs, userLabel);
+      const started = this._createActionTimer(actionSpec, durationMs, userLabel, endMeta);
       if (started) this._actionDraft = { mode: "none" };
       return started;
     }
     const choice = this._activeTargetChoice();
     if (choice?.kind === "timer_list") {
-      this._createTimerListTimer(choice.entity, durationMs, userLabel);
+      this._createTimerListTimer(choice.entity, durationMs, userLabel, endMeta);
       this.requestUpdate();
       return true;
     }
@@ -5629,7 +5822,7 @@ class SimpleTimerCard extends LitElement {
     const timerListTarget = this._resolveTimerListTarget(targetEntity);
     if (timerListTarget) {
       const userProvidedName = userLabel;
-      this._createTimerListTimer(timerListTarget, durationMs, userProvidedName);
+      this._createTimerListTimer(timerListTarget, durationMs, userProvidedName, endMeta);
       this.requestUpdate();
       return true;
     }
@@ -5650,6 +5843,7 @@ class SimpleTimerCard extends LitElement {
         end_ts: now + durationMs,
         duration: durationMs,
         supports: { pause: true, cancel: true, snooze: true, extend: true },
+        ...endMeta,
       };
       this._mutateHelper(targetEntity, (data) => { data.timers.push(newTimer); });
       this._publishTimerEvent("started", newTimer);
@@ -5676,6 +5870,7 @@ class SimpleTimerCard extends LitElement {
       paused: false,
       idle: false,
       finished: false,
+      ...endMeta,
     };
     this._addTimerToStorage(t);
     this._publishTimerEvent("started", t);
@@ -5685,12 +5880,13 @@ class SimpleTimerCard extends LitElement {
 
   _startFromCustom(which, label) {
     if (!this._canStartCustomTimer(which)) return;
-    const secs = this._customSecs[which];
+    const endTime = this._timerInputMode === "end_time";
+    const secs = endTime ? this._endTimeSeconds(which) : this._customSecs[which];
     const inputId = which === "horizontal" ? "nt-h-name" : "nt-v-name";
     let finalLabel = label || this._lastSelectedName[inputId] || "";
     const input = this.shadowRoot?.getElementById(inputId);
     if (input && input.value) finalLabel = input.value.trim();
-    if (!this._createAndSaveTimer(secs, finalLabel)) return;
+    if (!this._createAndSaveTimer(secs, finalLabel, { endTime })) return;
     this._resetDurationInput(which);
     const openKey = `noTimer${which.charAt(0).toUpperCase() + which.slice(1)}Open`;
     this._ui[openKey] = false;
@@ -5702,12 +5898,13 @@ class SimpleTimerCard extends LitElement {
 
   _startActive(which, label) {
     if (!this._canStartCustomTimer(which)) return;
-    const secs = this._activeSecs[which];
+    const endTime = this._timerInputMode === "end_time";
+    const secs = endTime ? this._endTimeSeconds(which) : this._activeSecs[which];
     const inputId = which === "bar" ? "add-bar-name" : "add-fill-name";
     let finalLabel = label || this._lastSelectedName[inputId] || "";
     const input = this.shadowRoot?.getElementById(inputId);
     if (input && input.value) finalLabel = input.value.trim();
-    if (!this._createAndSaveTimer(secs, finalLabel)) return;
+    if (!this._createAndSaveTimer(secs, finalLabel, { endTime })) return;
     this._resetDurationInput(which);
     const openKey = `active${which.charAt(0).toUpperCase() + which.slice(1)}Open`;
     this._ui[openKey] = false;
@@ -5805,12 +6002,14 @@ class SimpleTimerCard extends LitElement {
       m: Math.floor((totalSeconds % 3600) / 60),
       s: totalSeconds % 60
     };
+    this._editingEndTime = false;
     this._editingTimerId = t.id;
     this.requestUpdate();
   }
 
   _cancelEdit() {
     this._editingTimerId = null;
+    this._editingEndTime = false;
     this.requestUpdate();
   }
 
@@ -5940,7 +6139,7 @@ class SimpleTimerCard extends LitElement {
 
   _renderItem(t, style) {
     if (this._editingTimerId === t.id) {
-        return this._renderInlineEditor(t, style);
+        return this._editingEndTime ? this._renderEndTimeEditor(t, style) : this._renderInlineEditor(t, style);
     }
     const state = this._getTimerRenderState(t, style);
     const { isPaused, isIdle, isFinished, color, icon, ring, pct, pctLeft, isCircleStyle, isCircleHorizontal, isFillStyle, supportsPause, supportsManualControls, supportsSnooze, timeStr, circleValues, supportsReadOnlyDismiss } = state;
@@ -6007,7 +6206,7 @@ class SimpleTimerCard extends LitElement {
     }
 
     const acts = this._rowActionHandlers(t, canEdit);
-    const rowStyle = (canEdit || this._hasAnyRowAction(t)) ? "cursor: pointer;" : "";
+    const rowStyle = (canEdit || this._hasAnyRowAction(t) || this._canEditEndTime(t)) ? "cursor: pointer;" : "";
 
     const fillPct = this._config.progress_mode === "drain" ? pctLeft : pct;
     const fillInlineStyle = `width:${fillPct}%;`;
@@ -6345,6 +6544,11 @@ class SimpleTimerCard extends LitElement {
     } else {
       timeStr = this._formatTimeString(t);
     }
+    if (t.end_time && !t.auto_label && !t.count_up && !isIdle && !isFinished && !ring) {
+      // A paused timer's end moves forward while it waits.
+      const end = Date.now() + (Number(t.remaining) || 0);
+      timeStr = `${timeStr} · ${this._localize(isPaused ? "would_end_at" : "ends_at").replace("{time}", this._formatEndClock(end))}`;
+    }
     // "then Turn off …" describes what is still to come, so an ended timer drops it.
     if (t.context_label && !(t.context_is_action && (ring || isFinished))) timeStr = `${timeStr} · ${t.context_label}`;
     let circleValues;
@@ -6362,6 +6566,7 @@ class SimpleTimerCard extends LitElement {
 
   _renderDurationInput(which) {
     const keypad = this._timerInputMode === "keypad";
+    const endTime = this._timerInputMode === "end_time";
     const digits = this._keypadDigits[which] ?? secondsToDurationDigits(this._durationSeconds(which));
     const fields = durationDigitFields(digits);
     const units = ["h", "m", "s"];
@@ -6370,13 +6575,13 @@ class SimpleTimerCard extends LitElement {
       <div class="duration-entry" data-input-mode=${this._timerInputMode}>
         ${this._config.show_timer_input_selector ? html`
           <div class="duration-mode" role="group" aria-label=${this._localize("duration_input")}>
-            ${["stepper", "keypad"].map(mode => html`
+            ${TIMER_INPUTS.map(mode => html`
               <button type="button" class="duration-mode-btn" aria-pressed=${String(this._timerInputMode === mode)}
                 @click=${() => this._setTimerInputMode(which, mode)}>${this._localize(`input_${mode}`)}</button>
             `)}
           </div>
         ` : ""}
-        ${keypad ? html`
+        ${endTime ? this._renderEndTimeFields(this._endTimeParts(which), (key, value) => this._setEndTimePart(which, key, value)) : keypad ? html`
           <div class="duration-keypad" role="group" tabindex="0" aria-label=${this._localize("input_keypad")}
             @keydown=${(e) => this._durationKeyDown(which, e)}>
             <div class="duration-display-row">
@@ -6452,7 +6657,7 @@ class SimpleTimerCard extends LitElement {
 
   _renderItemVertical(t, style) {
     if (this._editingTimerId === t.id) {
-        return this._renderInlineEditor(t, style);
+        return this._editingEndTime ? this._renderEndTimeEditor(t, style) : this._renderInlineEditor(t, style);
     }
     const state = this._getTimerRenderState(t, style);
     const { isPaused, isIdle, isFinished, color, icon, ring, pct, pctLeft, isCircleStyle, isFillStyle, supportsPause, supportsManualControls, supportsSnooze, timeStr, circleValues, supportsReadOnlyDismiss } = state;
@@ -6461,7 +6666,7 @@ class SimpleTimerCard extends LitElement {
     const isRunning = !t.idle && !t.paused && !t.finished;
     const canEdit = t.source === "timer" && !isRunning;
     const acts = this._rowActionHandlers(t, canEdit);
-    const rowStyle = (canEdit || this._hasAnyRowAction(t)) ? "cursor: pointer;" : "";
+    const rowStyle = (canEdit || this._hasAnyRowAction(t) || this._canEditEndTime(t)) ? "cursor: pointer;" : "";
 
     const fillPct = this._config.progress_mode === "drain" ? pctLeft : pct;
     const fillInlineStyle = `width:${fillPct}%;`;
@@ -6996,6 +7201,11 @@ const layout = this._config.layout;
       .duration-mode { display: flex; width: fit-content; max-width: 100%; padding: 3px; margin: 0 auto 12px; border: 1px solid var(--divider-color); border-radius: var(--stc-chip-radius); gap: 4px; background: var(--secondary-background-color, rgba(0,0,0,.04)); }
       .duration-mode-btn { border: 0; border-radius: inherit; padding: 8px 14px; font: inherit; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); background: transparent; cursor: pointer; }
       .duration-mode-btn[aria-pressed="true"] { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
+      .end-time-entry { max-width: 320px; margin-inline: auto; }
+      .end-time-fields { display: flex; gap: 8px; justify-content: center; }
+      .end-time-fields .end-time-input { flex: 1 1 0; width: auto; min-width: 0; margin: 0; font: inherit; font-size: 16px; padding: 10px 8px; }
+      .end-time-preview { text-align: center; font-size: 13px; color: var(--secondary-text-color); margin-top: 8px; min-height: 18px; }
+      .end-time-title { text-align: center; font-weight: 600; margin-bottom: 10px; }
       .duration-keypad { max-width: 288px; margin-inline: auto; border-radius: 12px; }
       .duration-display-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-block: 4px 12px; }
       .duration-readout { display: inline-flex; justify-content: center; gap: 8px; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
@@ -8306,6 +8516,7 @@ _pinnedTimerValueChanged(ev, index) {
       custom_timer_input: [
         { value: "stepper", label: "Buttons (+ / -)" },
         { value: "keypad", label: "Keypad" },
+        { value: "end_time", label: "End time" },
       ],
       layout: [
         { value: "horizontal", label: "Horizontal" },
@@ -8544,18 +8755,19 @@ _pinnedTimerValueChanged(ev, index) {
     `;
 
     const inputContent = html`
-      <ha-select label="Custom timer input" helper="Choose buttons or a numeric keypad for entering a new timer."
+      <ha-select label="Custom timer input" helper="Choose buttons, a numeric keypad, or a time of day the timer ends at."
         naturalMenuWidth fixedMenuPosition .value=${normalizeTimerInput(this._config.custom_timer_input)}
         .configValue=${"custom_timer_input"} .options=${SELECT_OPTIONS.custom_timer_input}
         @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
         <mwc-list-item value="stepper">Buttons (+ / -)</mwc-list-item>
         <mwc-list-item value="keypad">Keypad</mwc-list-item>
+        <mwc-list-item value="end_time">End time</mwc-list-item>
       </ha-select>
       <label class="toggle-row">
         <ha-switch .checked=${this._config.show_timer_input_selector === true} .configValue=${"show_timer_input_selector"} @change=${this._valueChanged}></ha-switch>
         <div class="toggle-text">
           <span class="toggle-title">Show input switch on card</span>
-          <span class="toggle-desc">Let users switch between Buttons and Keypad while entering a timer.</span>
+          <span class="toggle-desc">Let users switch between Buttons, Keypad and End time while entering a timer.</span>
         </div>
       </label>
       <div class="settings-group ${stepperAvailable ? "" : "advanced"}" data-search-terms="stepper increments">

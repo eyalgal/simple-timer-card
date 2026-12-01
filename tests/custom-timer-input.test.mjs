@@ -172,6 +172,82 @@ test("ninety seconds starts as a ninety-second timer", async () => {
   assert.equal(card._loadTimersFromStorage_local()[0].duration, 90000);
 });
 
+function localParts(ms) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, "0");
+  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+}
+
+async function setEndTime(card, root, parts) {
+  for (const [type, value] of [["date", parts.date], ["time", parts.time]]) {
+    const input = root.querySelector(`input[type="${type}"]`);
+    input.value = value;
+    input.dispatchEvent(new dom.window.Event("change"));
+  }
+  await card.updateComplete;
+}
+
+test("an end time starts a timer that ends at that time and shows it", async () => {
+  const { card } = await mount({ custom_timer_input: "end_time" });
+  await open(card);
+  const target = Math.round((Date.now() + 2 * 3600000) / 60000) * 60000;
+  await setEndTime(card, picker(card), localParts(target));
+  assert.match(picker(card).querySelector(".end-time-preview").textContent, / · in 2h$/m);
+  await click(card, picker(card).querySelector(".btn-primary"));
+  const [stored] = card._loadTimersFromStorage_local();
+  assert.equal(stored.end_time, true);
+  assert.ok(Math.abs(stored.end_ts - target) < 1500, "ends at the chosen minute");
+  card._updateTimers();
+  const timer = card._timers[0];
+  assert.equal(timer.name, `Until ${card._formatEndClock(target)}`);
+  assert.doesNotMatch(card._getTimerRenderState(timer, "bar_horizontal").timeStr, / · ends /, "the title already says it");
+
+  card._handlePause(timer);
+  const paused = card._loadTimersFromStorage_local()[0];
+  card._saveTimersToStorage_local([{ ...paused, remaining_ms: 3 * 3600000 }]);
+  card._updateTimers();
+  assert.equal(card._timers[0].name, `Until ${card._formatEndClock(Date.now() + 3 * 3600000)}`, "a paused timer's title follows its end");
+});
+
+test("a named end time timer keeps its name and shows when it ends", async () => {
+  const { card } = await mount({ storage: "local" });
+  card._createAndSaveTimer(3600, "Heater off", { endTime: true });
+  card._updateTimers();
+  const [timer] = card._timers;
+  assert.equal(timer.name, "Heater off");
+  assert.match(card._getTimerRenderState(timer, "bar_horizontal").timeStr, / · ends /);
+});
+
+test("a time that already passed today means tomorrow", async () => {
+  const { card } = await mount({ custom_timer_input: "end_time" });
+  const now = new Date();
+  const past = localParts(Date.now() - 3600000);
+  if (past.date !== localParts(now.getTime()).date) return; // Just after midnight there is no earlier time today.
+  const parts = card._withEndTimePart({ date: past.date, time: "00:00" }, "time", past.time);
+  assert.equal(parts.date, localParts(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()).date);
+});
+
+test("a paused end time timer shows when it would end, and its end time can be changed", async () => {
+  const { card } = await mount({ storage: "local" });
+  const now = Date.now();
+  card._saveTimersToStorage_local([
+    { id: "run", source: "local", source_entity: "local", label: "Run", duration: 3600000, start_ts: now, end_ts: now + 3600000, end_time: true },
+    { id: "wait", source: "local", source_entity: "local", label: "Wait", duration: 3600000, start_ts: now - 600000, paused: true, remaining_ms: 1800000, end_ts: null, end_time: true },
+  ]);
+  card._updateTimers();
+  const [run, wait] = ["run", "wait"].map((id) => card._timers.find((t) => t.id === id));
+  assert.match(card._getTimerRenderState(wait, "bar_horizontal").timeStr, /would end/);
+  assert.equal(card._canEditEndTime(run), true);
+
+  const later = now + 3 * 3600000;
+  card._setTimerEndTime(run, later);
+  card._setTimerEndTime(wait, later);
+  const stored = Object.fromEntries(card._loadTimersFromStorage_local().map((t) => [t.id, t]));
+  assert.ok(Math.abs(stored.run.end_ts - later) < 1500);
+  assert.ok(Math.abs(stored.wait.remaining_ms - 3 * 3600000) < 1500, "a paused timer keeps the time left until then");
+  assert.equal(stored.wait.paused, true);
+});
+
 test("cancel keeps the draft but does not create a timer", async () => {
   const { card } = await mount({ custom_timer_input: "keypad" });
   await open(card);
@@ -362,8 +438,8 @@ test("editor exposes default input in modern options and legacy list items", asy
   const select = editor.shadowRoot.querySelector('ha-select[label="Custom timer input"]');
   assert.ok(select);
   assert.equal(select.value, "stepper");
-  assert.deepEqual(select.options.map(o => o.value), ["stepper", "keypad"]);
-  assert.deepEqual([...select.querySelectorAll("mwc-list-item")].map(i => i.getAttribute("value")), ["stepper", "keypad"]);
+  assert.deepEqual(select.options.map(o => o.value), ["stepper", "keypad", "end_time"]);
+  assert.deepEqual([...select.querySelectorAll("mwc-list-item")].map(i => i.getAttribute("value")), ["stepper", "keypad", "end_time"]);
 });
 
 for (const shape of ["detail-value", "detail-index", "target-value"]) {

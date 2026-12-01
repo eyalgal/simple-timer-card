@@ -1,7 +1,10 @@
 export const MAX_TIMER_SECONDS = 365 * 24 * 60 * 60;
 
+export const TIMER_INPUTS = ["stepper", "keypad", "end_time"];
+
 export function normalizeTimerInput(value) {
-  return typeof value === "string" && value.trim().toLowerCase() === "keypad" ? "keypad" : "stepper";
+  const mode = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return TIMER_INPUTS.includes(mode) ? mode : "stepper";
 }
 
 export function durationDigitFields(digits) {

@@ -99,6 +99,23 @@ test("a timer that ended while no dashboard was open is dismissed, so the integr
   assert.deepEqual(keep.calls, []);
 });
 
+test("an end time timer on the integration keeps its mark and moves its end with add or subtract time", async () => {
+  const { card, subs, calls, ws } = makeCard({ entities: [LIST] });
+  card._createAndSaveTimer(3600, "", { endTime: true });
+  await flush();
+  assert.equal(ws[0].service_data.metadata.end_time, true);
+  card._updateTimers();
+  await flush();
+  subs[0].callback({ type: "timers", timers: [item({ remaining: 3600, metadata: { end_time: true } })] });
+  card._updateTimers();
+  const [timer] = card._timers;
+  assert.equal(timer.end_time, true);
+  card._setTimerEndTime(timer, Date.now() + 5400 * 1000);
+  card._setTimerEndTime(timer, Date.now() + 1800 * 1000);
+  assert.deepEqual(calls.map(([, service, data]) => [service, data.duration]),
+    [["add_time", "00:30:00"], ["subtract_time", "00:30:00"]]);
+});
+
 test("a typed command becomes a companion timer, once", async () => {
   const { card, ws } = makeCard();
   card._setActionDraft({ mode: "command", command: "turn off the air purifier" });
