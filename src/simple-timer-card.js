@@ -5,7 +5,7 @@
  *
  * Author: eyalgal
  * License: MIT
- * Version: 3.0.0
+ * Version: 3.1.0
  * For more information, visit: https://github.com/eyalgal/simple-timer-card
  */
 
@@ -13,9 +13,9 @@ import { html, LitElement, css } from "lit";
 import { html as shtml, literal } from "lit/static-html.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
-import { MAX_TIMER_SECONDS, normalizeTimerInput, durationDigitFields, durationDigitsToSeconds, secondsToDurationDigits, editDurationDigits } from "./duration-input.js";
+import { MAX_TIMER_SECONDS, TIMER_INPUTS, normalizeTimerInput, durationDigitFields, durationDigitsToSeconds, secondsToDurationDigits, editDurationDigits } from "./duration-input.js";
 
-const cardVersion="3.0.0";
+const cardVersion="3.1.0";
 
 const DAY_IN_MS = 86400000;
 const YEAR_IN_MS = 365 * DAY_IN_MS;
@@ -39,6 +39,24 @@ const TIMER_LIST_FEATURE = { CREATE: 1, PAUSE: 2, CANCEL: 4, ADD_TIME: 8, REMOVE
 // The optional companion integration (custom_components/simple_timer_card)
 // keeps timers in Home Assistant and can run an action when they finish.
 const COMPANION_DOMAIN = "simple_timer_card";
+// Services the action wizard never offers: they change setup (learn or
+// delete codes, delete a scene) rather than control a device.
+const UNUSABLE_TIMER_SERVICES = new Set(["remote.learn_command", "remote.delete_command", "scene.delete"]);
+// Home Assistant needs these values without marking the field required.
+const UNMARKED_VALUE_FIELDS = { "climate.set_hvac_mode": "hvac_mode", "media_player.select_sound_mode": "sound_mode" };
+// Where an entity lists the options for a field (`_` is the state itself),
+// as in Home Assistant's frontend.
+const OPTION_LIST_ATTRIBUTES = {
+  climate: { _: "hvac_modes", fan_mode: "fan_modes", preset_mode: "preset_modes", swing_mode: "swing_modes", swing_horizontal_mode: "swing_horizontal_modes" },
+  fan: { preset_mode: "preset_modes" },
+  humidifier: { mode: "available_modes" },
+  input_select: { _: "options" },
+  select: { _: "options" },
+  light: { effect: "effect_list" },
+  media_player: { sound_mode: "sound_mode_list", source: "source_list" },
+  vacuum: { fan_speed: "fan_speed_list" },
+  water_heater: { _: "operation_list" },
+};
 // The entity state is the number of active timers. If the subscribed cache
 // disagrees for this long, the subscription is assumed stale and is renewed.
 const TIMER_LIST_RESYNC_MS = 3000;
@@ -246,6 +264,8 @@ const TRANSLATIONS = {
     control_device_desc: "Turn on or off, open, lock and more", run_command_title: "Say a command", run_command_desc: "Anything you would ask Assist, e.g. \"turn off the purifier\"",
     quick_actions: "Quick actions", search_devices: "Search by name or room", what_to_do: "What should it do?",
     type_to_search: "Type a name or room to find a device", back: "Back", done: "Done",
+    keep_mode: "Keep mode", mode_to_temp: "{mode} to {temp}", value_on: "On", value_off: "Off", temp_low: "Heat to", temp_high: "Cool to",
+    input_end_time: "End time", ends_at: "ends {time}", would_end_at: "would end {time}", until_time: "Until {time}", in_time: "in {t}", end_time_past: "Pick a time in the future",
     close: "Close",
   },
   de: {
@@ -295,6 +315,8 @@ const TRANSLATIONS = {
     control_device_desc: "Ein- oder ausschalten, öffnen, sperren und mehr", run_command_title: "Befehl sprechen", run_command_desc: "Alles, was du Assist fragen würdest, z. B. „Luftreiniger aus“",
     quick_actions: "Schnellaktionen", search_devices: "Nach Name oder Raum suchen", what_to_do: "Was soll passieren?",
     type_to_search: "Name oder Raum eingeben, um ein Gerät zu finden", back: "Zurück", done: "Fertig",
+    keep_mode: "Modus beibehalten", mode_to_temp: "{mode} auf {temp}", value_on: "An", value_off: "Aus", temp_low: "Heizen auf", temp_high: "Kühlen auf",
+    input_end_time: "Endzeit", ends_at: "endet {time}", would_end_at: "würde {time} enden", until_time: "Bis {time}", in_time: "in {t}", end_time_past: "Wähle eine Zeit in der Zukunft",
     close: "Schließen",
   },
   es: {
@@ -344,6 +366,8 @@ const TRANSLATIONS = {
     control_device_desc: "Encender o apagar, abrir, bloquear y más", run_command_title: "Decir un comando", run_command_desc: "Lo que le pedirías a Assist, p. ej. «apaga el purificador»",
     quick_actions: "Acciones rápidas", search_devices: "Buscar por nombre o habitación", what_to_do: "¿Qué debe hacer?",
     type_to_search: "Escribe un nombre o una habitación para encontrar un dispositivo", back: "Atrás", done: "Listo",
+    keep_mode: "Mantener el modo", mode_to_temp: "{mode} a {temp}", value_on: "Encendido", value_off: "Apagado", temp_low: "Calentar a", temp_high: "Enfriar a",
+    input_end_time: "Hora de fin", ends_at: "termina {time}", would_end_at: "terminaría {time}", until_time: "Hasta {time}", in_time: "en {t}", end_time_past: "Elige una hora futura",
     close: "Cerrar",
   },
   da: {
@@ -393,6 +417,8 @@ const TRANSLATIONS = {
     control_device_desc: "Tænd eller sluk, åbn, lås og mere", run_command_title: "Sig en kommando", run_command_desc: "Alt, du ville bede Assist om, f.eks. \"sluk luftrenseren\"",
     quick_actions: "Hurtige handlinger", search_devices: "Søg efter navn eller rum", what_to_do: "Hvad skal der ske?",
     type_to_search: "Skriv et navn eller rum for at finde en enhed", back: "Tilbage", done: "Færdig",
+    keep_mode: "Behold tilstand", mode_to_temp: "{mode} til {temp}", value_on: "Til", value_off: "Fra", temp_low: "Varm til", temp_high: "Køl til",
+    input_end_time: "Sluttid", ends_at: "slutter {time}", would_end_at: "ville slutte {time}", until_time: "Indtil {time}", in_time: "om {t}", end_time_past: "Vælg et tidspunkt i fremtiden",
     close: "Luk",
   },
   it: {
@@ -442,6 +468,8 @@ const TRANSLATIONS = {
     control_device_desc: "Accendi o spegni, apri, blocca e altro", run_command_title: "Dì un comando", run_command_desc: "Qualsiasi cosa chiederesti ad Assist, es. \"spegni il purificatore\"",
     quick_actions: "Azioni rapide", search_devices: "Cerca per nome o stanza", what_to_do: "Cosa deve fare?",
     type_to_search: "Scrivi un nome o una stanza per trovare un dispositivo", back: "Indietro", done: "Fatto",
+    keep_mode: "Mantieni la modalità", mode_to_temp: "{mode} a {temp}", value_on: "Acceso", value_off: "Spento", temp_low: "Riscalda a", temp_high: "Raffresca a",
+    input_end_time: "Ora di fine", ends_at: "finisce {time}", would_end_at: "finirebbe {time}", until_time: "Fino a {time}", in_time: "tra {t}", end_time_past: "Scegli un orario futuro",
     close: "Chiudi",
   },
   fr: {
@@ -491,6 +519,8 @@ const TRANSLATIONS = {
     control_device_desc: "Allumer ou éteindre, ouvrir, verrouiller et plus", run_command_title: "Dire une commande", run_command_desc: "Tout ce que vous demanderiez à Assist, ex. « éteins le purificateur »",
     quick_actions: "Actions rapides", search_devices: "Rechercher par nom ou pièce", what_to_do: "Que doit-il se passer ?",
     type_to_search: "Saisissez un nom ou une pièce pour trouver un appareil", back: "Retour", done: "Terminé",
+    keep_mode: "Garder le mode", mode_to_temp: "{mode} à {temp}", value_on: "Activé", value_off: "Désactivé", temp_low: "Chauffer à", temp_high: "Refroidir à",
+    input_end_time: "Heure de fin", ends_at: "se termine {time}", would_end_at: "se terminerait {time}", until_time: "Jusqu’à {time}", in_time: "dans {t}", end_time_past: "Choisissez une heure à venir",
     close: "Fermer",
   },
   he: {
@@ -540,6 +570,8 @@ const TRANSLATIONS = {
     control_device_desc: "הדלקה או כיבוי, פתיחה, נעילה ועוד", run_command_title: "אמירת פקודה", run_command_desc: "כל מה שהיית מבקש מ-Assist, למשל \"כבה את מטהר האוויר\"",
     quick_actions: "פעולות מהירות", search_devices: "חיפוש לפי שם או חדר", what_to_do: "מה לעשות?",
     type_to_search: "יש להקליד שם או חדר כדי למצוא מכשיר", back: "חזרה", done: "סיום",
+    keep_mode: "להשאיר את המצב", mode_to_temp: "{mode} ל-{temp}", value_on: "פועל", value_off: "כבוי", temp_low: "חימום ל", temp_high: "קירור ל",
+    input_end_time: "שעת סיום", ends_at: "מסתיים {time}", would_end_at: "היה מסתיים {time}", until_time: "עד {time}", in_time: "בעוד {t}", end_time_past: "יש לבחור זמן עתידי",
     close: "סגירה",
   },
   pl: {
@@ -589,6 +621,8 @@ const TRANSLATIONS = {
     control_device_desc: "Włącz lub wyłącz, otwórz, zablokuj i więcej", run_command_title: "Powiedz polecenie", run_command_desc: "Wszystko, o co poprosiłbyś Assist, np. „wyłącz oczyszczacz”",
     quick_actions: "Szybkie akcje", search_devices: "Szukaj po nazwie lub pokoju", what_to_do: "Co ma się stać?",
     type_to_search: "Wpisz nazwę lub pokój, aby znaleźć urządzenie", back: "Wstecz", done: "Gotowe",
+    keep_mode: "Zachowaj tryb", mode_to_temp: "{mode} do {temp}", value_on: "Wł.", value_off: "Wył.", temp_low: "Grzej do", temp_high: "Chłodź do",
+    input_end_time: "Godzina końca", ends_at: "kończy się {time}", would_end_at: "skończyłby się {time}", until_time: "Do {time}", in_time: "za {t}", end_time_past: "Wybierz przyszłą godzinę",
     close: "Zamknij",
   },
   nl: {
@@ -638,6 +672,8 @@ const TRANSLATIONS = {
     control_device_desc: "Aan of uit, openen, vergrendelen en meer", run_command_title: "Een opdracht zeggen", run_command_desc: "Alles wat je aan Assist zou vragen, bijv. \"zet de luchtreiniger uit\"",
     quick_actions: "Snelle acties", search_devices: "Zoeken op naam of ruimte", what_to_do: "Wat moet er gebeuren?",
     type_to_search: "Typ een naam of ruimte om een apparaat te vinden", back: "Terug", done: "Klaar",
+    keep_mode: "Modus behouden", mode_to_temp: "{mode} op {temp}", value_on: "Aan", value_off: "Uit", temp_low: "Verwarmen tot", temp_high: "Koelen tot",
+    input_end_time: "Eindtijd", ends_at: "eindigt {time}", would_end_at: "zou eindigen {time}", until_time: "Tot {time}", in_time: "over {t}", end_time_past: "Kies een tijd in de toekomst",
     close: "Sluiten",
   },
   sv: {
@@ -687,6 +723,8 @@ const TRANSLATIONS = {
     control_device_desc: "Slå på eller av, öppna, lås och mer", run_command_title: "Säg ett kommando", run_command_desc: "Allt du skulle be Assist om, t.ex. \"stäng av luftrenaren\"",
     quick_actions: "Snabbåtgärder", search_devices: "Sök på namn eller rum", what_to_do: "Vad ska hända?",
     type_to_search: "Skriv ett namn eller rum för att hitta en enhet", back: "Tillbaka", done: "Klar",
+    keep_mode: "Behåll läge", mode_to_temp: "{mode} till {temp}", value_on: "På", value_off: "Av", temp_low: "Värm till", temp_high: "Kyl till",
+    input_end_time: "Sluttid", ends_at: "slutar {time}", would_end_at: "skulle sluta {time}", until_time: "Till {time}", in_time: "om {t}", end_time_past: "Välj en tid i framtiden",
     close: "Stäng",
   }
 };
@@ -707,6 +745,7 @@ class SimpleTimerCard extends LitElement {
       _customSecs: { state: true },
       _activeSecs: { state: true },
       _timerInputMode: { state: true },
+      _endTimeInput: { state: true },
       _keypadDigits: { state: true },
       _editingTimerId: { state: true },
       _editDuration: { state: true },
@@ -811,6 +850,7 @@ class SimpleTimerCard extends LitElement {
     this._customSecs = { horizontal: 15 * 60, vertical: 15 * 60 };
     this._activeSecs = { fill: 10 * 60, bar: 10 * 60 };
     this._timerInputMode = "stepper";
+    this._endTimeInput = {};
     this._keypadDigits = {};
     this._initializedDurationInputs = new Set();
     this._showingCustomName = {};
@@ -2328,9 +2368,11 @@ class SimpleTimerCard extends LitElement {
         idle: false,
         finished: false,
       };
-      for (const key of ["pinned_id", "buttons", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed"]) {
+      for (const key of ["pinned_id", "buttons", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed", "end_time"]) {
         if (meta[key] !== undefined) timer[key] = meta[key];
       }
+      // Named after its end time only when nothing else names it.
+      if (meta.end_time && meta.auto_label && !name && !actionText) timer.auto_label = true;
       if (status === "paused") {
         const remainingMs = Math.max(0, Number(item.paused_remaining ?? item.remaining) || 0) * 1000;
         out.push({ ...timer, paused: true, end: remainingMs, remaining_ms: remainingMs });
@@ -2340,11 +2382,24 @@ class SimpleTimerCard extends LitElement {
       } else {
         const parsedEnd = Date.parse(item.ended_at);
         const endedAt = item._ended_local || (Number.isFinite(parsedEnd) ? parsedEnd : item._received_at);
-        if (now - endedAt > finishedWindowMs) continue;
+        if (now - endedAt > finishedWindowMs) {
+          // Ended while no dashboard was open, so nobody dismissed it. Dismiss
+          // it now, as this card would have, so the integration stops
+          // counting it as waiting for Dismiss.
+          if (supports.remove && this._isCompanionList(entityId)) this._dismissStaleTimer(timer);
+          continue;
+        }
         out.push({ ...timer, paused: false, end: Math.min(endedAt, now) });
       }
     }
     return out;
+  }
+
+  _dismissStaleTimer(timer) {
+    this._staleDismissed ||= new Set();
+    if (this._staleDismissed.has(timer.id)) return;
+    this._staleDismissed.add(timer.id);
+    this._callTimerListService(timer, "remove_timer", {}, { notifyOnError: false });
   }
 
   _timerListMetaKey(entityId, timerId) {
@@ -2586,7 +2641,7 @@ class SimpleTimerCard extends LitElement {
     if (!ENTITY_ID_RE.test(service)) return null;
     const step = { action: service, target: { entity_id: entity } };
     if (conf.data && typeof conf.data === "object") step.data = conf.data;
-    return { key: `${entity}:${service}`, name, icon, entity, service, actions: [step] };
+    return { key: `${entity}:${service}${step.data ? `:${JSON.stringify(step.data)}` : ""}`, name, icon, entity, service, data: step.data, actions: [step] };
   }
 
   _favoriteActions() {
@@ -2661,6 +2716,14 @@ class SimpleTimerCard extends LitElement {
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
+  // "Set HVAC mode: Cool", or just "Cool to 72 °F" for a thermostat.
+  _serviceWithValue(entityId, service, data) {
+    const card = SimpleTimerCard.prototype;
+    const value = card._actionValueText.call(this, entityId, service, data);
+    if (!value) return card._serviceLabel.call(this, service);
+    return service === "climate.set_temperature" ? value : `${card._serviceLabel.call(this, service)}: ${value}`;
+  }
+
   _entityName(entityId) {
     return this.hass?.states?.[entityId]?.attributes?.friendly_name || entityId;
   }
@@ -2681,13 +2744,18 @@ class SimpleTimerCard extends LitElement {
     const targets = step.target?.entity_id ?? step.entity_id ?? step.data?.entity_id;
     const ids = Array.isArray(targets) ? targets : (targets ? [targets] : []);
     const names = ids.map((id) => this._entityName(id)).join(", ");
-    const text = `${this._serviceLabel(service)}${names ? ` ${names}` : ""}`.trim();
+    const value = ids.length === 1 ? this._actionValueText(ids[0], service, step.data) : "";
+    const text = value
+      ? (service === "climate.set_temperature" ? `${names}: ${value}` : `${this._serviceLabel(service)} ${names}: ${value}`).trim()
+      : `${this._serviceLabel(service)}${names ? ` ${names}` : ""}`.trim();
     return steps.length > 1 ? `${text} +${steps.length - 1}` : text;
   }
 
-  // Services the entity's domain offers that need no extra fields, plus the
-  // generic on/off/toggle, so any device and most of its actions can be picked.
+  // Services of the entity's own domain that it supports and that need no
+  // value or one the card can ask for, so a timer never saves an action that
+  // cannot run.
   _servicesForEntity(entityId) {
+    const card = SimpleTimerCard.prototype;
     const domain = String(entityId || "").split(".")[0];
     if (!domain) return [];
     const out = [];
@@ -2696,14 +2764,200 @@ class SimpleTimerCard extends LitElement {
       const fields = desc?.fields || {};
       // Skip domain-wide services such as reload, which take no target.
       if (desc && !desc.target && !fields.entity_id) continue;
-      const needsInput = Object.entries(fields).some(([key, f]) => f?.required && key !== "entity_id");
-      if (!needsInput) out.push(`${domain}.${name}`);
-    }
-    for (const generic of ["homeassistant.turn_on", "homeassistant.turn_off", "homeassistant.toggle"]) {
-      const short = generic.split(".")[1];
-      if (!out.includes(`${domain}.${short}`)) out.push(generic);
+      const service = `${domain}.${name}`;
+      if (UNUSABLE_TIMER_SERVICES.has(service)) continue;
+      // Services that only return data cannot run as a timer action.
+      if (desc?.response && desc.response.optional === false) continue;
+      if (!card._entityMatchesTarget.call(this, entityId, desc?.target)) continue;
+      // Needs a value the card cannot ask for, such as free text.
+      if (card._serviceValueSpec.call(this, entityId, service) === false) continue;
+      out.push(service);
     }
     return out;
+  }
+
+  // Whether an entity passes a service's target filter, the way Home
+  // Assistant's own pickers decide it: any filter may match, and a feature
+  // list matches when the entity has any of those feature bits.
+  _entityMatchesTarget(entityId, target) {
+    const filters = target?.entity ? [].concat(target.entity) : [];
+    if (!filters.length) return true;
+    const domain = String(entityId).split(".")[0];
+    const attrs = this.hass?.states?.[entityId]?.attributes || {};
+    const features = Number(attrs.supported_features) || 0;
+    const platform = this.hass?.entities?.[entityId]?.platform;
+    return filters.some((f) => {
+      if (!f || typeof f !== "object") return true;
+      if (f.domain && ![].concat(f.domain).includes(domain)) return false;
+      if (f.integration && platform !== f.integration) return false;
+      if (f.device_class && ![].concat(f.device_class).includes(attrs.device_class)) return false;
+      if (f.supported_features != null && ![].concat(f.supported_features).some((bit) => (features & Number(bit)) !== 0)) return false;
+      return true;
+    });
+  }
+
+  // === Action values (v3.1.0) ===
+  //
+  // Some actions need one value, such as Set HVAC mode (Cool) or Set
+  // position (40%). The choices and ranges come from the entity itself.
+
+  // null when the action needs no value, false when it needs one the card
+  // cannot ask for (free text, a media item...), otherwise what to ask.
+  _serviceValueSpec(entityId, service) {
+    const card = SimpleTimerCard.prototype;
+    const [domain, name] = String(service || "").split(".");
+    const desc = this.hass?.services?.[domain]?.[name];
+    if (!desc) return null;
+    if (service === "climate.set_temperature") return card._climateValueSpec.call(this, entityId);
+    const fields = desc.fields || {};
+    const required = Object.keys(fields).filter((key) => key !== "entity_id" && fields[key]?.required);
+    const key = UNMARKED_VALUE_FIELDS[service] || (required.length === 1 ? required[0] : null);
+    if (!key) return required.length ? false : null;
+    return card._fieldValueSpec.call(this, entityId, domain, key, fields[key] || {});
+  }
+
+  _fieldValueSpec(entityId, domain, key, field) {
+    const st = this.hass?.states?.[entityId];
+    const attrs = st?.attributes || {};
+    const selector = field.selector || {};
+    const type = Object.keys(selector)[0];
+    const conf = selector[type] || {};
+    if (type === "state") {
+      const attribute = conf.attribute || "_";
+      const listName = OPTION_LIST_ATTRIBUTES[domain]?.[attribute];
+      const values = listName ? attrs[listName] : null;
+      if (!Array.isArray(values) || !values.length) return false;
+      const label = (v) => (attribute === "_"
+        ? this.hass?.formatEntityState?.(st, v)
+        : this.hass?.formatEntityAttributeValue?.(st, attribute, v)) || String(v);
+      return { kind: "choice", field: key, options: values.map((v) => ({ value: v, label: label(v) })) };
+    }
+    if (type === "select") {
+      const options = (conf.options || []).map((o) => (typeof o === "object" ? o : { value: o, label: o }));
+      if (!options.length) return false;
+      const label = (o) => (conf.translation_key && this.hass?.localize?.(`component.${domain}.selector.${conf.translation_key}.options.${o.value}`))
+        || String(o.label ?? o.value).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+      return { kind: "choice", field: key, options: options.map((o) => ({ value: o.value, label: label(o) })) };
+    }
+    if (type === "boolean") {
+      return { kind: "choice", field: key, options: [
+        { value: true, label: SimpleTimerCard.prototype._localize.call(this, "value_on") },
+        { value: false, label: SimpleTimerCard.prototype._localize.call(this, "value_off") }] };
+    }
+    const numeric = type === "number" || (key === "value" && (domain === "number" || domain === "input_number"));
+    if (!numeric) return false;
+    let { min = 0, max = 100, step = 1, unit_of_measurement: unit = "" } = conf;
+    let initial = attrs[key];
+    let scale = 1;
+    const tempUnit = this.hass?.config?.unit_system?.temperature || "";
+    if (key === "value") {
+      ({ min = min, max = max, step = step } = attrs);
+      unit = attrs.unit_of_measurement || "";
+      initial = Number(st?.state);
+    } else if (key === "temperature") {
+      min = attrs.min_temp ?? min; max = attrs.max_temp ?? max;
+      step = attrs.target_temp_step || (tempUnit === "°F" ? 1 : 0.5); unit = tempUnit;
+    } else if (key === "humidity") {
+      min = attrs.min_humidity ?? min; max = attrs.max_humidity ?? max; unit = "%";
+    } else if (key === "percentage") {
+      step = attrs.percentage_step || 1; unit = "%";
+    } else if (key === "position" || key === "tilt_position") {
+      initial = attrs[key === "position" ? "current_position" : "current_tilt_position"]; unit = "%";
+    } else if (key === "volume_level") {
+      scale = 100; min = 0; max = 100; step = 1; unit = "%";
+      initial = attrs.volume_level != null ? attrs.volume_level * 100 : null;
+    } else if (unit === "seconds" || unit === "minutes") {
+      return false;
+    }
+    [min, max, step] = [Number(min), Number(max), Number(step) || 1];
+    // Open-ended numbers (a seek position) are not something to set on a timer.
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min || max - min > 100000) return false;
+    initial = Number(initial);
+    if (!Number.isFinite(initial)) initial = min;
+    return { kind: "number", field: key, min, max, step, unit, scale, initial: Math.min(max, Math.max(min, initial)) };
+  }
+
+  // A thermostat's mode and temperature together, as in "Cool to 72 °F".
+  _climateValueSpec(entityId) {
+    const attrs = this.hass?.states?.[entityId]?.attributes || {};
+    const features = Number(attrs.supported_features) || 0;
+    const single = (features & 1) !== 0;
+    const range = (features & 2) !== 0;
+    if (!single && !range) return false;
+    const unit = this.hass?.config?.unit_system?.temperature || "";
+    const min = Number(attrs.min_temp ?? (unit === "°F" ? 45 : 7));
+    const max = Number(attrs.max_temp ?? (unit === "°F" ? 95 : 35));
+    const step = Number(attrs.target_temp_step) || (unit === "°F" ? 1 : 0.5);
+    // A target temperature means nothing in fan-only or dry mode.
+    const modes = (attrs.hvac_modes || []).filter((m) => ["heat", "cool", "heat_cool", "auto"].includes(m));
+    const clamp = (v, fallback) => (Number.isFinite(Number(v)) && v !== null ? Math.min(max, Math.max(min, Number(v))) : fallback);
+    const mid = Math.round((min + max) / 2 / step) * step;
+    return {
+      kind: "climate", modes, single, range, min, max, step, unit,
+      initial: {
+        temperature: clamp(attrs.temperature, mid),
+        target_temp_low: clamp(attrs.target_temp_low, mid - 3 * step),
+        target_temp_high: clamp(attrs.target_temp_high, mid + 3 * step),
+      },
+    };
+  }
+
+  // Heat/Cool keeps a low and a high setpoint; other modes one temperature.
+  _climateUsesRange(spec, mode, entityId) {
+    if (!spec.range) return false;
+    if (!spec.single) return true;
+    return (mode || this.hass?.states?.[entityId]?.state) === "heat_cool";
+  }
+
+  // The data an action starts with when a value is asked for.
+  _initialValueData(spec, entityId) {
+    if (!spec) return undefined;
+    if (spec.kind === "number") return { [spec.field]: this._toServiceNumber(spec, spec.initial) };
+    if (spec.kind === "climate") {
+      const card = SimpleTimerCard.prototype;
+      const i = spec.initial;
+      return card._climateUsesRange.call(this, spec, null, entityId)
+        ? { target_temp_low: i.target_temp_low, target_temp_high: i.target_temp_high }
+        : { temperature: i.temperature };
+    }
+    return {};
+  }
+
+  _toServiceNumber(spec, shown) {
+    const value = Number(shown) / (spec.scale || 1);
+    return Math.round(value * 1000) / 1000;
+  }
+
+  _formatValueNumber(value, unit) {
+    const lang = this.hass?.locale?.language || this.hass?.language || "en";
+    const text = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(Number(value));
+    if (!unit) return text;
+    return unit === "%" ? `${text}%` : `${text} ${unit}`;
+  }
+
+  // "Cool", "40%" or "Cool to 72 °F": what an action's value reads as.
+  _actionValueText(entityId, service, data) {
+    if (!data || typeof data !== "object" || !Object.keys(data).length) return "";
+    const card = SimpleTimerCard.prototype;
+    const st = this.hass?.states?.[entityId];
+    if (service === "climate.set_temperature") {
+      const unit = this.hass?.config?.unit_system?.temperature || "";
+      const fmt = (v) => card._formatValueNumber.call(this, v, "");
+      const temp = data.temperature != null
+        ? card._formatValueNumber.call(this, data.temperature, unit)
+        : (data.target_temp_low != null && data.target_temp_high != null
+          ? `${fmt(data.target_temp_low)}–${fmt(data.target_temp_high)}${unit ? ` ${unit}` : ""}` : "");
+      if (!data.hvac_mode) return temp;
+      const mode = this.hass?.formatEntityState?.(st, data.hvac_mode) || String(data.hvac_mode);
+      return temp ? card._localize.call(this, "mode_to_temp").replace("{mode}", mode).replace("{temp}", temp) : mode;
+    }
+    const spec = st ? card._serviceValueSpec.call(this, entityId, service) : null;
+    if (spec && spec.field in data) {
+      const value = data[spec.field];
+      if (spec.kind === "choice") return spec.options.find((o) => o.value === value)?.label ?? String(value);
+      if (spec.kind === "number") return card._formatValueNumber.call(this, Number(value) * (spec.scale || 1), spec.unit);
+    }
+    return Object.entries(data).filter(([k]) => k !== "entity_id").map(([, v]) => String(v)).join(", ");
   }
 
   // Entities that can be the target of a timer action, best matches first.
@@ -2711,7 +2965,8 @@ class SimpleTimerCard extends LitElement {
   // Assistant has not loaded its entity picker.
   _searchActionEntities(query, limit = 8) {
     const domains = new Set(["light", "switch", "fan", "cover", "lock", "climate", "media_player", "input_boolean",
-      "scene", "script", "vacuum", "valve", "humidifier", "water_heater", "siren", "button", "input_button", "automation", "remote", "lawn_mower"]);
+      "scene", "script", "vacuum", "valve", "humidifier", "water_heater", "siren", "button", "input_button", "automation", "remote", "lawn_mower",
+      "select", "input_select", "number", "input_number"]);
     const q = String(query || "").trim().toLowerCase();
     const out = [];
     for (const [id, st] of Object.entries(this.hass?.states || {})) {
@@ -2735,7 +2990,7 @@ class SimpleTimerCard extends LitElement {
     const draft = this._actionDraft;
     if (!draft || !draft.mode || draft.mode === "none") return null;
     if (draft.mode === "command") return this._normalizeActionSpec({ command: draft.command });
-    if (draft.mode === "device") return this._normalizeActionSpec({ entity: draft.entity, service: draft.service });
+    if (draft.mode === "device") return this._normalizeActionSpec({ entity: draft.entity, service: draft.service, data: draft.data });
     if (draft.mode === "announce") return draft.speaker ? this._normalizeActionSpec({ announce: draft.speaker, message: draft.message }) : null;
     if (draft.mode.startsWith("fav:")) return this._favoriteActions().find((f) => `fav:${f.key}` === draft.mode) || null;
     return null;
@@ -2776,6 +3031,85 @@ class SimpleTimerCard extends LitElement {
     `;
   }
 
+  _pickService(service) {
+    const entity = this._actionDraft?.entity;
+    const spec = this._serviceValueSpec(entity, service);
+    this._setActionDraft({ mode: "device", service, data: this._initialValueData(spec, entity) });
+    if (spec) this._wizardStep("value");
+    else this._closeActionWizard(true);
+  }
+
+  _setDraftValue(patch, done = false) {
+    const data = { ...(this._actionDraft?.data || {}), ...patch };
+    for (const key of Object.keys(data)) if (data[key] === undefined) delete data[key];
+    this._setActionDraft({ data });
+    if (done) this._closeActionWizard(true);
+  }
+
+  // A stepper for one number, kept within the entity's range.
+  _renderNumberStepper(spec, value, onChange, label = "") {
+    const clamp = (v) => Math.min(spec.max, Math.max(spec.min, Math.round(v / spec.step) * spec.step));
+    const shown = Number(value) * (spec.scale || 1);
+    const set = (v) => onChange(this._toServiceNumber(spec, Number(clamp(v).toFixed(4))));
+    return html`
+      <div class="value-stepper">
+        ${label ? html`<span class="value-label">${label}</span>` : ""}
+        <button type="button" class="wizard-icon-btn" aria-label="-" ?disabled=${shown <= spec.min} @click=${() => set(shown - spec.step)}>
+          <ha-icon icon="mdi:minus"></ha-icon>
+        </button>
+        <span class="value-number">${this._formatValueNumber(shown, spec.unit)}</span>
+        <button type="button" class="wizard-icon-btn" aria-label="+" ?disabled=${shown >= spec.max} @click=${() => set(shown + spec.step)}>
+          <ha-icon icon="mdi:plus"></ha-icon>
+        </button>
+      </div>
+    `;
+  }
+
+  _renderValueStep(draft) {
+    const spec = this._serviceValueSpec(draft.entity, draft.service);
+    const data = draft.data || {};
+    const entityRow = draft.entity ? this._renderEntityRow(draft.entity, () => this._wizardStep("device")) : "";
+    const done = html`
+      <div class="picker-actions">
+        <button type="button" class="btn btn-primary" @click=${() => this._closeActionWizard(true)}>${this._localize("done")}</button>
+      </div>`;
+    if (!spec) return entityRow;
+    if (spec.kind === "choice") {
+      return html`${entityRow}
+        <div class="wizard-list">
+          ${spec.options.map((o) => html`
+            <button type="button" class="wizard-row compact ${data[spec.field] === o.value ? "selected" : ""}"
+              @click=${() => this._setDraftValue({ [spec.field]: o.value }, true)}>
+              <span class="row-text"><span class="row-title">${o.label}</span></span>
+            </button>`)}
+        </div>`;
+    }
+    if (spec.kind === "number") {
+      return html`${entityRow}${this._renderNumberStepper(spec, data[spec.field] ?? spec.initial, (v) => this._setDraftValue({ [spec.field]: v }))}${done}`;
+    }
+    const mode = data.hvac_mode || null;
+    const useRange = this._climateUsesRange(spec, mode, draft.entity);
+    const setMode = (m) => {
+      const range = this._climateUsesRange(spec, m, draft.entity);
+      const i = spec.initial;
+      this._setDraftValue(range
+        ? { hvac_mode: m || undefined, temperature: undefined, target_temp_low: data.target_temp_low ?? i.target_temp_low, target_temp_high: data.target_temp_high ?? i.target_temp_high }
+        : { hvac_mode: m || undefined, target_temp_low: undefined, target_temp_high: undefined, temperature: data.temperature ?? i.temperature });
+    };
+    const st = this.hass?.states?.[draft.entity];
+    return html`${entityRow}
+      <div class="value-modes">
+        <button type="button" class="chip ${mode ? "" : "selected"}" @click=${() => setMode(null)}>${this._localize("keep_mode")}</button>
+        ${spec.modes.map((m) => html`
+          <button type="button" class="chip ${mode === m ? "selected" : ""}" @click=${() => setMode(m)}>${this.hass?.formatEntityState?.(st, m) || m}</button>`)}
+      </div>
+      ${useRange ? html`
+        ${this._renderNumberStepper(spec, data.target_temp_low ?? spec.initial.target_temp_low, (v) => this._setDraftValue({ target_temp_low: Math.min(v, (data.target_temp_high ?? spec.initial.target_temp_high)) }), this._localize("temp_low"))}
+        ${this._renderNumberStepper(spec, data.target_temp_high ?? spec.initial.target_temp_high, (v) => this._setDraftValue({ target_temp_high: Math.max(v, (data.target_temp_low ?? spec.initial.target_temp_low)) }), this._localize("temp_high"))}
+      ` : this._renderNumberStepper(spec, data.temperature ?? spec.initial.temperature, (v) => this._setDraftValue({ temperature: v }))}
+      ${done}`;
+  }
+
   _openActionWizard(which, step) {
     this._wizardPrev = { ...(this._actionDraft || { mode: "none" }) };
     this._actionWizard = { which, step };
@@ -2799,6 +3133,7 @@ class SimpleTimerCard extends LitElement {
       scene: "mdi:palette", script: "mdi:script-text-outline", vacuum: "mdi:robot-vacuum", valve: "mdi:valve",
       humidifier: "mdi:air-humidifier", water_heater: "mdi:water-boiler", siren: "mdi:bullhorn", button: "mdi:gesture-tap-button",
       input_button: "mdi:gesture-tap-button", automation: "mdi:robot", remote: "mdi:remote", lawn_mower: "mdi:robot-mower",
+      select: "mdi:format-list-bulleted", input_select: "mdi:format-list-bulleted", number: "mdi:ray-vertex", input_number: "mdi:ray-vertex",
     };
     const st = this.hass?.states?.[entityId];
     return st?.attributes?.icon || icons[String(entityId).split(".")[0]] || "mdi:devices";
@@ -2813,6 +3148,13 @@ class SimpleTimerCard extends LitElement {
       media_play_pause: "mdi:play-pause", start: "mdi:play", stop: "mdi:stop", pause: "mdi:pause",
       return_to_base: "mdi:home-import-outline", press: "mdi:gesture-tap", trigger: "mdi:play", open_valve: "mdi:valve-open",
       close_valve: "mdi:valve-closed", volume_mute: "mdi:volume-off",
+      set_hvac_mode: "mdi:thermostat", set_temperature: "mdi:thermometer", set_humidity: "mdi:water-percent",
+      set_preset_mode: "mdi:tune-variant", set_fan_mode: "mdi:fan", set_swing_mode: "mdi:arrow-oscillating",
+      set_swing_horizontal_mode: "mdi:arrow-oscillating", set_percentage: "mdi:fan", set_direction: "mdi:rotate-right",
+      oscillate: "mdi:arrow-oscillating", set_cover_position: "mdi:arrow-expand-vertical", set_cover_tilt_position: "mdi:angle-acute",
+      set_valve_position: "mdi:valve", volume_set: "mdi:volume-medium", select_source: "mdi:import", select_sound_mode: "mdi:surround-sound",
+      shuffle_set: "mdi:shuffle", repeat_set: "mdi:repeat", set_mode: "mdi:tune-variant", set_operation_mode: "mdi:tune-variant",
+      set_away_mode: "mdi:home-export-outline", set_fan_speed: "mdi:fan", select_option: "mdi:format-list-bulleted", set_value: "mdi:numeric",
     };
     return icons[name] || "mdi:play-circle-outline";
   }
@@ -2834,7 +3176,7 @@ class SimpleTimerCard extends LitElement {
     }
     if (spec.entity) {
       const area = this._registryInfo(spec.entity).area;
-      return `${this._serviceLabel(spec.service)} · ${this._entityName(spec.entity)}${area ? `, ${area}` : ""}`;
+      return `${this._serviceWithValue(spec.entity, spec.service, spec.data)} · ${this._entityName(spec.entity)}${area ? `, ${area}` : ""}`;
     }
     return this._actionSummary(spec);
   }
@@ -2863,12 +3205,13 @@ class SimpleTimerCard extends LitElement {
   _renderActionWizard() {
     const step = this._actionWizard?.step || "type";
     const draft = this._actionDraft || { mode: "none" };
-    const back = { device: "type", command: "type", action: "device", speaker: "type", announce: "speaker" }[step];
+    const back = { device: "type", command: "type", action: "device", value: "action", speaker: "type", announce: "speaker" }[step];
     const titles = {
       target: this._localize("put_on_speaker"),
       type: this._localize("when_it_ends"),
       device: this._localize("control_device_title"),
       action: this._localize("what_to_do"),
+      value: this._serviceLabel(draft.service),
       command: this._localize("run_command_title"),
       speaker: this._localize("choose_speaker"),
       announce: this._localize("announce_title"),
@@ -2936,13 +3279,15 @@ class SimpleTimerCard extends LitElement {
         ${draft.entity ? this._renderEntityRow(draft.entity, () => this._wizardStep("device")) : ""}
         <div class="wizard-list">
           ${services.map((sv) => html`
-            <button type="button" class="wizard-row compact" @click=${() => { this._setActionDraft({ mode: "device", service: sv }); this._closeActionWizard(true); }}>
+            <button type="button" class="wizard-row compact" @click=${() => this._pickService(sv)}>
               <ha-icon class="row-icon" icon=${this._serviceIcon(sv)}></ha-icon>
               <span class="row-text"><span class="row-title">${this._serviceLabel(sv)}</span></span>
             </button>
           `)}
         </div>
       `;
+    } else if (step === "value") {
+      body = this._renderValueStep(draft);
     } else if (step === "speaker") {
       const results = this._searchAnnounceSpeakers(draft.speakerQuery);
       body = html`
@@ -3014,7 +3359,7 @@ class SimpleTimerCard extends LitElement {
 
   _timerListMetaFromOverrides(overrides = {}) {
     const meta = {};
-    for (const key of ["pinned_id", "icon", "color", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed"]) {
+    for (const key of ["pinned_id", "icon", "color", "expired_subtitle", "audio_enabled", "audio_file_url", "audio_repeat_count", "audio_play_until_dismissed", "end_time", "auto_label"]) {
       if (overrides[key] !== undefined && overrides[key] !== null && overrides[key] !== "") meta[key] = overrides[key];
     }
     if (Array.isArray(overrides.buttons) && overrides.buttons.length) meta.buttons = overrides.buttons;
@@ -3470,9 +3815,14 @@ class SimpleTimerCard extends LitElement {
           ? Math.max(0, Math.min(100, ((durationMs - remainingMs) / durationMs) * 100))
           : 0);
 
+      // "Until 1:15 PM" follows the end as it is paused or changed.
+      const autoEnd = t.end_time && t.auto_label && !t.count_up && !t.idle;
+      const endsAt = t.finished || (autoEnd && remainingMs <= 0) ? (endTs || t.end) : now3 + remainingMs;
+      const autoLabel = autoEnd && Number.isFinite(endsAt) ? this._localize("until_time").replace("{time}", this._formatEndClock(endsAt)) : null;
       return {
         ...t,
-        name: t.name || t.label,
+        ...(autoLabel ? { label: autoLabel } : {}),
+        name: autoLabel || t.name || t.label,
         duration_ms: durationMs,
         start_ts: startTs,
         end_ts: endTs,
@@ -4721,6 +5071,7 @@ class SimpleTimerCard extends LitElement {
     if (type !== "tap") return;
     if (ctx.cardLevel) return;
     if (ctx.canEdit && ctx.isIdle) this._openTimerEditor(ctx.timer);
+    else if (this._canEditEndTime(ctx.timer)) this._openEndTimeEditor(ctx.timer);
   }
 
   _fireAction(action, ctx) {
@@ -5151,6 +5502,7 @@ class SimpleTimerCard extends LitElement {
     const seconds = this._defaultCustomTimerSeconds();
     this._setDurationSeconds(which, seconds);
     this._keypadDigits = { ...this._keypadDigits, [which]: secondsToDurationDigits(seconds) };
+    this._endTimeInput = { ...this._endTimeInput, [which]: this._defaultEndTimeParts() };
     this._initializedDurationInputs.delete(which);
   }
 
@@ -5197,8 +5549,177 @@ class SimpleTimerCard extends LitElement {
     }
   }
 
+  // === End time input (v3.1.0) ===
+  //
+  // A timer can be set to end at a time of day. The duration is worked out
+  // when it starts, so it ends at that time, and like any timer it can run
+  // an action when it ends.
+
+  _localDateTimeParts(ms) {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, "0");
+    return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+  }
+
+  // The default length from now, rounded up to the next five minutes.
+  _defaultEndTimeParts() {
+    const minutes = parseInt(this._config?.default_new_timer_duration_mins, 10);
+    const ahead = (Number.isFinite(minutes) && minutes > 0 ? minutes : 15) * 60000;
+    const step = 5 * 60000;
+    return this._localDateTimeParts(Math.ceil((Date.now() + ahead) / step) * step);
+  }
+
+  _endTimeParts(which) {
+    return this._endTimeInput?.[which] || this._defaultEndTimeParts();
+  }
+
+  _endTimeMs(parts) {
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parts?.date || "");
+    const t = /^(\d{2}):(\d{2})/.exec(parts?.time || "");
+    if (!d || !t) return NaN;
+    return new Date(+d[1], +d[2] - 1, +d[3], +t[1], +t[2], 0, 0).getTime();
+  }
+
+  // Rounded up, so the timer never ends before the chosen minute.
+  _endTimeSeconds(which) {
+    return Math.ceil((this._endTimeMs(this._endTimeParts(which)) - Date.now()) / 1000);
+  }
+
+  // A time that already passed today means tomorrow.
+  _withEndTimePart(parts, key, value) {
+    if (!value) return parts;
+    const next = { ...parts, [key]: value };
+    const now = new Date();
+    if (key === "time" && next.date === this._localDateTimeParts(now.getTime()).date && this._endTimeMs(next) <= now.getTime()) {
+      next.date = this._localDateTimeParts(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()).date;
+    }
+    return next;
+  }
+
+  _setEndTimePart(which, key, value) {
+    this._initializedDurationInputs.add(which);
+    this._endTimeInput = { ...this._endTimeInput, [which]: this._withEndTimePart(this._endTimeParts(which), key, value) };
+  }
+
+  // "7:30 AM", "tomorrow 7:30 AM", "Tue 7:30 AM" or "Dec 24, 7:30 AM",
+  // in Home Assistant's 12 or 24 hour setting.
+  _formatEndClock(ms) {
+    const lang = this.hass?.locale?.language || this.hass?.language || "en";
+    const format = this.hass?.locale?.time_format;
+    const hour12 = format === "12" ? true : (format === "24" ? false : undefined);
+    const date = new Date(ms);
+    const now = new Date();
+    const time = new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit", hour12 }).format(date);
+    const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((dayStart(date) - dayStart(now)) / DAY_IN_MS);
+    if (days === 0) return time;
+    if (days === 1) return `${new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(1, "day")} ${time}`;
+    if (days > 1 && days < 7) return `${new Intl.DateTimeFormat(lang, { weekday: "short" }).format(date)} ${time}`;
+    return `${new Intl.DateTimeFormat(lang, { month: "short", day: "numeric" }).format(date)}, ${time}`;
+  }
+
+  _renderEndTimeFields(parts, onChange) {
+    const end = this._endTimeMs(parts);
+    const seconds = Math.round((end - Date.now()) / 1000);
+    const today = this._localDateTimeParts(Date.now()).date;
+    // Changes apply on change, not input, so a half-typed time is not reset
+    // while the card re-renders.
+    return html`
+      <div class="end-time-entry">
+        <div class="end-time-fields">
+          <input class="text-input end-time-input" type="date" .value=${parts.date} min=${today}
+            aria-label=${this._localize("input_end_time")} @change=${(e) => onChange("date", e.target.value)}>
+          <input class="text-input end-time-input" type="time" .value=${parts.time}
+            aria-label=${this._localize("input_end_time")} @change=${(e) => onChange("time", e.target.value)}>
+        </div>
+        <div class="end-time-preview" aria-live="polite">
+          ${seconds > 0
+            ? `${this._formatEndClock(end)} · ${this._localize("in_time").replace("{t}", this._formatTimeUntil(seconds))}`
+            : this._localize("end_time_past")}
+        </div>
+      </div>
+    `;
+  }
+
+  // "45m", "2h 15m" or "3d 4h", to the nearest minute.
+  _formatTimeUntil(seconds) {
+    const minutes = Math.max(1, Math.round(seconds / 60));
+    const [d, h, m] = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
+    const parts = d ? [[d, "d"], [h, "h"]] : (h ? [[h, "h"], [m, "m"]] : [[m, "m"]]);
+    return parts.filter(([n], i) => n || i === 0).map(([n, unit]) => `${n}${this._localize(unit)}`).join(" ");
+  }
+
+  _canEditEndTime(t) {
+    if (!t?.end_time || t.finished || t.idle || t.count_up || !(Number(t.remaining) > 0)) return false;
+    if (t.source === "timer_list") return t.supports?.extend === true;
+    return ["local", "mqtt", "helper"].includes(t.source);
+  }
+
+  _openEndTimeEditor(t) {
+    const parts = this._localDateTimeParts(Date.now() + (Number(t.remaining) || 0));
+    this._endTimeEdit = parts;
+    this._endTimeEditStart = parts;
+    this._editingEndTime = true;
+    this._editingTimerId = t.id;
+    this.requestUpdate();
+  }
+
+  _renderEndTimeEditor(t, style) {
+    const baseClasses = style.startsWith("fill_")
+      ? "card item editor-row"
+      : (style === "circle_vertical" ? "item vtile editor-row" : "item bar editor-row");
+    const valid = this._endTimeMs(this._endTimeEdit) > Date.now();
+    return html`
+      <li class="${baseClasses}" style="--tcolor:${t.color || "var(--primary-color)"}; cursor: default;">
+        <div class="editor-container">
+          <div class="end-time-title">${t.label || t.name || ""}</div>
+          ${this._renderEndTimeFields(this._endTimeEdit, (key, value) => { this._endTimeEdit = this._withEndTimePart(this._endTimeEdit, key, value); this.requestUpdate(); })}
+          <div class="picker-actions">
+            <button class="btn btn-ghost" @click=${() => this._cancelEdit()}>${this._localize("cancel")}</button>
+            <button class="btn btn-primary" ?disabled=${!valid} @click=${() => this._saveEndTime(t)}>${this._localize("save")}</button>
+          </div>
+        </div>
+      </li>
+    `;
+  }
+
+  _saveEndTime(t) {
+    const parts = this._endTimeEdit;
+    const unchanged = parts?.date === this._endTimeEditStart?.date && parts?.time === this._endTimeEditStart?.time;
+    const end = this._endTimeMs(parts);
+    this._cancelEdit();
+    // Unchanged fields would drop the seconds of the current end time.
+    if (!unchanged && end > Date.now()) this._setTimerEndTime(t, end);
+  }
+
+  // Moves a timer's end. A paused timer keeps that much time left.
+  _setTimerEndTime(t, endMs) {
+    const now = Date.now();
+    const remaining = Math.max(1000, endMs - now);
+    const elapsed = Math.max(0, (Number(t.duration) || 0) - (Number(t.remaining) || 0));
+    if (t.source === "timer_list") {
+      if (!t.supports?.extend) return this._timerListUnsupported();
+      const delta = Math.round((remaining - (Number(t.remaining) || 0)) / 1000);
+      if (!delta) return;
+      this._callTimerListService(t, delta > 0 ? "add_time" : "subtract_time", { duration: this._formatDurationForService(Math.abs(delta)) });
+      return;
+    }
+    const updates = t.paused
+      ? { remaining_ms: remaining, duration: elapsed + remaining }
+      : { end_ts: now + remaining, duration: elapsed + remaining };
+    if (t.source === "helper") {
+      this._mutateHelper(t.source_entity, (data) => {
+        const timer = data.timers.find((x) => x.id === t.id);
+        if (timer) Object.assign(timer, updates);
+      });
+    } else if (["local", "mqtt"].includes(t.source)) {
+      this._updateTimerInStorage(t.id, updates, t.source);
+    }
+    this.requestUpdate();
+  }
+
   _canStartCustomTimer(which) {
-    const seconds = this._durationSeconds(which);
+    const seconds = this._timerInputMode === "end_time" ? this._endTimeSeconds(which) : this._durationSeconds(which);
     return Number.isFinite(seconds) && seconds > 0 && seconds <= MAX_TIMER_SECONDS;
   }
 
@@ -5228,7 +5749,9 @@ class SimpleTimerCard extends LitElement {
   }
 
 
-  _createAndSaveTimer(secs, label) {
+  // endTime marks a timer started for a time of day ("ends 7:30 AM"), so
+  // its row shows the end time and tapping it changes the end time.
+  _createAndSaveTimer(secs, label, { endTime = false } = {}) {
     const secsNum = Number(secs);
     if (!Number.isFinite(secsNum) || secsNum <= 0) return;
 
@@ -5237,21 +5760,22 @@ class SimpleTimerCard extends LitElement {
     if (!validation.valid) return;
     if (this._isActionThrottled("create_timer", "global", 500)) return;
 
+    const endMeta = endTime ? { end_time: true, ...(label && String(label).trim() ? {} : { auto_label: true }) } : {};
     const finalLabel = label && String(label).trim()
       ? this._sanitizeText(String(label).trim())
-      : this._formatTimerLabel(secsNum);
+      : (endTime ? this._localize("until_time").replace("{time}", this._formatEndClock(Date.now() + durationMs)) : this._formatTimerLabel(secsNum));
     const userLabel = label && String(label).trim() ? this._sanitizeText(String(label).trim()) : "";
 
     const actionSpec = this._actionPickerEnabled() ? this._actionDraftSpec() : null;
     if (actionSpec) {
       // An action applies to this one timer, so a later plain timer has none.
-      const started = this._createActionTimer(actionSpec, durationMs, userLabel);
+      const started = this._createActionTimer(actionSpec, durationMs, userLabel, endMeta);
       if (started) this._actionDraft = { mode: "none" };
       return started;
     }
     const choice = this._activeTargetChoice();
     if (choice?.kind === "timer_list") {
-      this._createTimerListTimer(choice.entity, durationMs, userLabel);
+      this._createTimerListTimer(choice.entity, durationMs, userLabel, endMeta);
       this.requestUpdate();
       return true;
     }
@@ -5298,7 +5822,7 @@ class SimpleTimerCard extends LitElement {
     const timerListTarget = this._resolveTimerListTarget(targetEntity);
     if (timerListTarget) {
       const userProvidedName = userLabel;
-      this._createTimerListTimer(timerListTarget, durationMs, userProvidedName);
+      this._createTimerListTimer(timerListTarget, durationMs, userProvidedName, endMeta);
       this.requestUpdate();
       return true;
     }
@@ -5319,6 +5843,7 @@ class SimpleTimerCard extends LitElement {
         end_ts: now + durationMs,
         duration: durationMs,
         supports: { pause: true, cancel: true, snooze: true, extend: true },
+        ...endMeta,
       };
       this._mutateHelper(targetEntity, (data) => { data.timers.push(newTimer); });
       this._publishTimerEvent("started", newTimer);
@@ -5345,6 +5870,7 @@ class SimpleTimerCard extends LitElement {
       paused: false,
       idle: false,
       finished: false,
+      ...endMeta,
     };
     this._addTimerToStorage(t);
     this._publishTimerEvent("started", t);
@@ -5354,12 +5880,13 @@ class SimpleTimerCard extends LitElement {
 
   _startFromCustom(which, label) {
     if (!this._canStartCustomTimer(which)) return;
-    const secs = this._customSecs[which];
+    const endTime = this._timerInputMode === "end_time";
+    const secs = endTime ? this._endTimeSeconds(which) : this._customSecs[which];
     const inputId = which === "horizontal" ? "nt-h-name" : "nt-v-name";
     let finalLabel = label || this._lastSelectedName[inputId] || "";
     const input = this.shadowRoot?.getElementById(inputId);
     if (input && input.value) finalLabel = input.value.trim();
-    if (!this._createAndSaveTimer(secs, finalLabel)) return;
+    if (!this._createAndSaveTimer(secs, finalLabel, { endTime })) return;
     this._resetDurationInput(which);
     const openKey = `noTimer${which.charAt(0).toUpperCase() + which.slice(1)}Open`;
     this._ui[openKey] = false;
@@ -5371,12 +5898,13 @@ class SimpleTimerCard extends LitElement {
 
   _startActive(which, label) {
     if (!this._canStartCustomTimer(which)) return;
-    const secs = this._activeSecs[which];
+    const endTime = this._timerInputMode === "end_time";
+    const secs = endTime ? this._endTimeSeconds(which) : this._activeSecs[which];
     const inputId = which === "bar" ? "add-bar-name" : "add-fill-name";
     let finalLabel = label || this._lastSelectedName[inputId] || "";
     const input = this.shadowRoot?.getElementById(inputId);
     if (input && input.value) finalLabel = input.value.trim();
-    if (!this._createAndSaveTimer(secs, finalLabel)) return;
+    if (!this._createAndSaveTimer(secs, finalLabel, { endTime })) return;
     this._resetDurationInput(which);
     const openKey = `active${which.charAt(0).toUpperCase() + which.slice(1)}Open`;
     this._ui[openKey] = false;
@@ -5474,12 +6002,14 @@ class SimpleTimerCard extends LitElement {
       m: Math.floor((totalSeconds % 3600) / 60),
       s: totalSeconds % 60
     };
+    this._editingEndTime = false;
     this._editingTimerId = t.id;
     this.requestUpdate();
   }
 
   _cancelEdit() {
     this._editingTimerId = null;
+    this._editingEndTime = false;
     this.requestUpdate();
   }
 
@@ -5609,7 +6139,7 @@ class SimpleTimerCard extends LitElement {
 
   _renderItem(t, style) {
     if (this._editingTimerId === t.id) {
-        return this._renderInlineEditor(t, style);
+        return this._editingEndTime ? this._renderEndTimeEditor(t, style) : this._renderInlineEditor(t, style);
     }
     const state = this._getTimerRenderState(t, style);
     const { isPaused, isIdle, isFinished, color, icon, ring, pct, pctLeft, isCircleStyle, isCircleHorizontal, isFillStyle, supportsPause, supportsManualControls, supportsSnooze, timeStr, circleValues, supportsReadOnlyDismiss } = state;
@@ -5676,7 +6206,7 @@ class SimpleTimerCard extends LitElement {
     }
 
     const acts = this._rowActionHandlers(t, canEdit);
-    const rowStyle = (canEdit || this._hasAnyRowAction(t)) ? "cursor: pointer;" : "";
+    const rowStyle = (canEdit || this._hasAnyRowAction(t) || this._canEditEndTime(t)) ? "cursor: pointer;" : "";
 
     const fillPct = this._config.progress_mode === "drain" ? pctLeft : pct;
     const fillInlineStyle = `width:${fillPct}%;`;
@@ -6014,6 +6544,11 @@ class SimpleTimerCard extends LitElement {
     } else {
       timeStr = this._formatTimeString(t);
     }
+    if (t.end_time && !t.auto_label && !t.count_up && !isIdle && !isFinished && !ring) {
+      // A paused timer's end moves forward while it waits.
+      const end = Date.now() + (Number(t.remaining) || 0);
+      timeStr = `${timeStr} · ${this._localize(isPaused ? "would_end_at" : "ends_at").replace("{time}", this._formatEndClock(end))}`;
+    }
     // "then Turn off …" describes what is still to come, so an ended timer drops it.
     if (t.context_label && !(t.context_is_action && (ring || isFinished))) timeStr = `${timeStr} · ${t.context_label}`;
     let circleValues;
@@ -6031,6 +6566,7 @@ class SimpleTimerCard extends LitElement {
 
   _renderDurationInput(which) {
     const keypad = this._timerInputMode === "keypad";
+    const endTime = this._timerInputMode === "end_time";
     const digits = this._keypadDigits[which] ?? secondsToDurationDigits(this._durationSeconds(which));
     const fields = durationDigitFields(digits);
     const units = ["h", "m", "s"];
@@ -6039,13 +6575,13 @@ class SimpleTimerCard extends LitElement {
       <div class="duration-entry" data-input-mode=${this._timerInputMode}>
         ${this._config.show_timer_input_selector ? html`
           <div class="duration-mode" role="group" aria-label=${this._localize("duration_input")}>
-            ${["stepper", "keypad"].map(mode => html`
+            ${TIMER_INPUTS.map(mode => html`
               <button type="button" class="duration-mode-btn" aria-pressed=${String(this._timerInputMode === mode)}
                 @click=${() => this._setTimerInputMode(which, mode)}>${this._localize(`input_${mode}`)}</button>
             `)}
           </div>
         ` : ""}
-        ${keypad ? html`
+        ${endTime ? this._renderEndTimeFields(this._endTimeParts(which), (key, value) => this._setEndTimePart(which, key, value)) : keypad ? html`
           <div class="duration-keypad" role="group" tabindex="0" aria-label=${this._localize("input_keypad")}
             @keydown=${(e) => this._durationKeyDown(which, e)}>
             <div class="duration-display-row">
@@ -6121,7 +6657,7 @@ class SimpleTimerCard extends LitElement {
 
   _renderItemVertical(t, style) {
     if (this._editingTimerId === t.id) {
-        return this._renderInlineEditor(t, style);
+        return this._editingEndTime ? this._renderEndTimeEditor(t, style) : this._renderInlineEditor(t, style);
     }
     const state = this._getTimerRenderState(t, style);
     const { isPaused, isIdle, isFinished, color, icon, ring, pct, pctLeft, isCircleStyle, isFillStyle, supportsPause, supportsManualControls, supportsSnooze, timeStr, circleValues, supportsReadOnlyDismiss } = state;
@@ -6130,7 +6666,7 @@ class SimpleTimerCard extends LitElement {
     const isRunning = !t.idle && !t.paused && !t.finished;
     const canEdit = t.source === "timer" && !isRunning;
     const acts = this._rowActionHandlers(t, canEdit);
-    const rowStyle = (canEdit || this._hasAnyRowAction(t)) ? "cursor: pointer;" : "";
+    const rowStyle = (canEdit || this._hasAnyRowAction(t) || this._canEditEndTime(t)) ? "cursor: pointer;" : "";
 
     const fillPct = this._config.progress_mode === "drain" ? pctLeft : pct;
     const fillInlineStyle = `width:${fillPct}%;`;
@@ -6665,6 +7201,11 @@ const layout = this._config.layout;
       .duration-mode { display: flex; width: fit-content; max-width: 100%; padding: 3px; margin: 0 auto 12px; border: 1px solid var(--divider-color); border-radius: var(--stc-chip-radius); gap: 4px; background: var(--secondary-background-color, rgba(0,0,0,.04)); }
       .duration-mode-btn { border: 0; border-radius: inherit; padding: 8px 14px; font: inherit; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); background: transparent; cursor: pointer; }
       .duration-mode-btn[aria-pressed="true"] { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
+      .end-time-entry { max-width: 320px; margin-inline: auto; }
+      .end-time-fields { display: flex; gap: 8px; justify-content: center; }
+      .end-time-fields .end-time-input { flex: 1 1 0; width: auto; min-width: 0; margin: 0; font: inherit; font-size: 16px; padding: 10px 8px; }
+      .end-time-preview { text-align: center; font-size: 13px; color: var(--secondary-text-color); margin-top: 8px; min-height: 18px; }
+      .end-time-title { text-align: center; font-weight: 600; margin-bottom: 10px; }
       .duration-keypad { max-width: 288px; margin-inline: auto; border-radius: 12px; }
       .duration-display-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-block: 4px 12px; }
       .duration-readout { display: inline-flex; justify-content: center; gap: 8px; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
@@ -6734,6 +7275,14 @@ const layout = this._config.layout;
       .row-sub { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .row-id { font-family: var(--code-font-family, ui-monospace, monospace); font-size: 11px; color: var(--secondary-text-color); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .wizard-section { font-size: 12px; font-weight: 600; color: var(--secondary-text-color); margin: 6px 4px 0; }
+      .value-stepper { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; }
+      .value-stepper .value-label { flex: 1; font-size: 14px; color: var(--secondary-text-color); }
+      .value-number { min-width: 96px; text-align: center; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .value-stepper .wizard-icon-btn { background: var(--secondary-background-color, rgba(0,0,0,.05)); color: var(--primary-color); }
+      .value-stepper .wizard-icon-btn[disabled] { opacity: .4; cursor: default; }
+      .value-modes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0 0; }
+      .value-modes .chip { padding: 6px 12px; font-size: 13px; color: var(--primary-text-color); border-color: var(--divider-color); }
+      .value-modes .chip.selected { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
       .wizard-hint { font-size: 12px; color: var(--secondary-text-color); text-align: center; padding: 8px; }
       .wizard-input { width: 100%; box-sizing: border-box; }
       .btn-preset.selected, .btn-preset[aria-pressed="true"] { background: color-mix(in srgb, var(--primary-color) 16%, var(--card-background-color)); color: var(--primary-color); box-shadow: inset 0 0 0 1px var(--primary-color); }
@@ -7438,7 +7987,8 @@ _pinnedTimerValueChanged(ev, index) {
     const current = service
       ? (String(service).includes(".") ? service : `${String(entity).split(".")[0]}.${service}`)
       : (services.find((sv) => sv.endsWith(".turn_off")) || services[0] || "");
-    const serviceOptions = services.map((value) => ({ value, label: card._serviceLabel.call(this, value) }));
+    const serviceOptions = [...(current && !services.includes(current) ? [current] : []), ...services]
+      .map((value) => ({ value, label: card._serviceLabel.call(this, value) }));
     return html`
       <ha-select label="When it ends" naturalMenuWidth fixedMenuPosition .value=${type} .options=${types}
         @selected=${(e) => { e.stopPropagation(); setType(e?.detail?.value ?? e.target.value); }}
@@ -7451,15 +8001,21 @@ _pinnedTimerValueChanged(ev, index) {
             .value=${entity}
             label="Device"
             allow-custom-entity
-            @value-changed=${(e) => patch({ entity: e.detail.value || "", entity_id: undefined, service: undefined, action: undefined })}
+            @value-changed=${(e) => patch({ entity: e.detail.value || "", entity_id: undefined, service: undefined, action: undefined, data: undefined })}
           ></ha-entity-picker>
           ${serviceOptions.length ? html`
             <ha-select label="Action" naturalMenuWidth fixedMenuPosition .value=${current} .options=${serviceOptions}
-              @selected=${(e) => { e.stopPropagation(); const v = e?.detail?.value ?? e.target.value; if (v && v !== current) patch({ service: v, action: undefined }); }}
+              @selected=${(e) => {
+                e.stopPropagation();
+                const v = e?.detail?.value ?? e.target.value;
+                if (!v || v === current) return;
+                patch({ service: v, action: undefined, data: card._initialValueData.call(this, card._serviceValueSpec.call(this, entity, v), entity) });
+              }}
               @closed=${(e) => e.stopPropagation()}>
               ${serviceOptions.map((o) => html`<mwc-list-item value=${o.value}>${o.label}</mwc-list-item>`)}
             </ha-select>
           ` : ""}
+          ${current ? this._renderActionValueFields(entity, current, conf.data, (data) => patch({ data })) : ""}
       ` : ""}
       ${type === "command" ? this._tf({ label: "Command", value: conf.command, placeholder: "turn off the air purifier", helper: "What you would say to Assist.", change: (e) => patch({ command: e.target.value }) }) : ""}
       ${type === "announce" ? html`
@@ -7474,6 +8030,57 @@ _pinnedTimerValueChanged(ev, index) {
           ${this._tf({ label: "Message (optional)", value: conf.message, placeholder: "Your timer is done", helper: "Without a message it says the timer's name, then \"is done\".", change: (e) => patch({ message: e.target.value }) })}
       ` : ""}
       ${type === "custom" ? html`<p class="hint">This action list is edited in YAML.</p>` : ""}
+    `;
+  }
+
+  // The value an action needs (Cool, 40%, Cool to 72 °F), in the editor.
+  _renderActionValueFields(entity, service, data, onChange) {
+    const card = SimpleTimerCard.prototype;
+    const spec = card._serviceValueSpec.call(this, entity, service);
+    if (!spec) return "";
+    const value = (data && typeof data === "object") ? data : {};
+    const set = (changes) => {
+      const next = { ...value, ...changes };
+      for (const key of Object.keys(next)) if (next[key] === undefined || next[key] === "") delete next[key];
+      onChange(Object.keys(next).length ? next : undefined);
+    };
+    const [domain, name] = service.split(".");
+    const fieldLabel = (key) => this.hass?.localize?.(`component.${domain}.services.${name}.fields.${key}.name`)
+      || this.hass?.services?.[domain]?.[name]?.fields?.[key]?.name || key;
+    const select = (label, current, options, onPick) => html`
+      <ha-select label=${label} naturalMenuWidth fixedMenuPosition .value=${current} .options=${options}
+        @selected=${(e) => { e.stopPropagation(); const v = e?.detail?.value ?? e.target.value; if (v !== current) onPick(v); }}
+        @closed=${(e) => e.stopPropagation()}>
+        ${options.map((o) => html`<mwc-list-item value=${o.value}>${o.label}</mwc-list-item>`)}
+      </ha-select>`;
+    const number = (key, label, shownSpec) => this._tf({
+      label: `${label}${shownSpec.unit ? ` (${shownSpec.unit})` : ""}`, type: "number",
+      value: value[key] != null ? Number(value[key]) * (shownSpec.scale || 1) : "",
+      min: shownSpec.min, max: shownSpec.max, step: shownSpec.step,
+      change: (e) => set({ [key]: e.target.value === "" ? undefined : card._toServiceNumber.call(this, shownSpec, e.target.value) }),
+    });
+    if (spec.kind === "choice") {
+      const options = spec.options.map((o) => ({ value: String(o.value), label: o.label }));
+      const current = value[spec.field] != null ? String(value[spec.field]) : "";
+      return select(fieldLabel(spec.field), current, options,
+        (v) => set({ [spec.field]: spec.options.find((o) => String(o.value) === v)?.value }));
+    }
+    if (spec.kind === "number") return number(spec.field, fieldLabel(spec.field), spec);
+    const st = this.hass?.states?.[entity];
+    const modes = [{ value: "", label: card._localize.call(this, "keep_mode") },
+      ...spec.modes.map((m) => ({ value: m, label: this.hass?.formatEntityState?.(st, m) || m }))];
+    const useRange = card._climateUsesRange.call(this, spec, value.hvac_mode, entity);
+    return html`
+      ${select(fieldLabel("hvac_mode"), value.hvac_mode || "", modes, (m) => {
+        const range = card._climateUsesRange.call(this, spec, m, entity);
+        const i = spec.initial;
+        set(range
+          ? { hvac_mode: m || undefined, temperature: undefined, target_temp_low: value.target_temp_low ?? i.target_temp_low, target_temp_high: value.target_temp_high ?? i.target_temp_high }
+          : { hvac_mode: m || undefined, target_temp_low: undefined, target_temp_high: undefined, temperature: value.temperature ?? i.temperature });
+      })}
+      ${useRange
+        ? html`${number("target_temp_low", card._localize.call(this, "temp_low"), spec)}${number("target_temp_high", card._localize.call(this, "temp_high"), spec)}`
+        : number("temperature", fieldLabel("temperature"), spec)}
     `;
   }
 
@@ -7909,6 +8516,7 @@ _pinnedTimerValueChanged(ev, index) {
       custom_timer_input: [
         { value: "stepper", label: "Buttons (+ / -)" },
         { value: "keypad", label: "Keypad" },
+        { value: "end_time", label: "End time" },
       ],
       layout: [
         { value: "horizontal", label: "Horizontal" },
@@ -8147,18 +8755,19 @@ _pinnedTimerValueChanged(ev, index) {
     `;
 
     const inputContent = html`
-      <ha-select label="Custom timer input" helper="Choose buttons or a numeric keypad for entering a new timer."
+      <ha-select label="Custom timer input" helper="Choose buttons, a numeric keypad, or a time of day the timer ends at."
         naturalMenuWidth fixedMenuPosition .value=${normalizeTimerInput(this._config.custom_timer_input)}
         .configValue=${"custom_timer_input"} .options=${SELECT_OPTIONS.custom_timer_input}
         @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
         <mwc-list-item value="stepper">Buttons (+ / -)</mwc-list-item>
         <mwc-list-item value="keypad">Keypad</mwc-list-item>
+        <mwc-list-item value="end_time">End time</mwc-list-item>
       </ha-select>
       <label class="toggle-row">
         <ha-switch .checked=${this._config.show_timer_input_selector === true} .configValue=${"show_timer_input_selector"} @change=${this._valueChanged}></ha-switch>
         <div class="toggle-text">
           <span class="toggle-title">Show input switch on card</span>
-          <span class="toggle-desc">Let users switch between Buttons and Keypad while entering a timer.</span>
+          <span class="toggle-desc">Let users switch between Buttons, Keypad and End time while entering a timer.</span>
         </div>
       </label>
       <div class="settings-group ${stepperAvailable ? "" : "advanced"}" data-search-terms="stepper increments">

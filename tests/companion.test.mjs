@@ -74,6 +74,48 @@ test("the companion list is a timer list that uses its own websocket and actions
   ]);
 });
 
+test("a timer that ended while no dashboard was open is dismissed, so the integration stops counting it", async () => {
+  const old = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+  const recent = new Date(Date.now() - 10 * 1000).toISOString();
+  const feed = [
+    item({ timer_id: "stale", status: "finished", remaining: 0, ended_at: old }),
+    item({ timer_id: "ringing", status: "finished", remaining: 0, ended_at: recent }),
+  ];
+  const { card, subs, calls } = makeCard({ entities: [LIST] });
+  card._updateTimers();
+  await flush();
+  subs[0].callback({ type: "timers", timers: feed });
+  card._updateTimers();
+  card._updateTimers();
+  assert.deepEqual(card._timers.map((t) => t.timer_list_timer_id), ["ringing"]);
+  assert.deepEqual(calls.map(([, service, data]) => [service, data.timer_id]), [["remove_timer", "stale"]], "once, and only the stale one");
+
+  const keep = makeCard({ entities: [LIST], expire_action: "dismiss" });
+  keep.card._updateTimers();
+  await flush();
+  keep.subs[0].callback({ type: "timers", timers: feed });
+  keep.card._updateTimers();
+  assert.equal(keep.card._timers.length, 2, "with expire_action: dismiss it waits for someone to dismiss it");
+  assert.deepEqual(keep.calls, []);
+});
+
+test("an end time timer on the integration keeps its mark and moves its end with add or subtract time", async () => {
+  const { card, subs, calls, ws } = makeCard({ entities: [LIST] });
+  card._createAndSaveTimer(3600, "", { endTime: true });
+  await flush();
+  assert.equal(ws[0].service_data.metadata.end_time, true);
+  card._updateTimers();
+  await flush();
+  subs[0].callback({ type: "timers", timers: [item({ remaining: 3600, metadata: { end_time: true } })] });
+  card._updateTimers();
+  const [timer] = card._timers;
+  assert.equal(timer.end_time, true);
+  card._setTimerEndTime(timer, Date.now() + 5400 * 1000);
+  card._setTimerEndTime(timer, Date.now() + 1800 * 1000);
+  assert.deepEqual(calls.map(([, service, data]) => [service, data.duration]),
+    [["add_time", "00:30:00"], ["subtract_time", "00:30:00"]]);
+});
+
 test("a typed command becomes a companion timer, once", async () => {
   const { card, ws } = makeCard();
   card._setActionDraft({ mode: "command", command: "turn off the air purifier" });
@@ -90,9 +132,121 @@ test("a typed command becomes a companion timer, once", async () => {
   assert.equal(ws.length, 1, "a plain timer afterwards does not go to the companion");
 });
 
+test("the action list only offers actions the device supports and the card can fill in", () => {
+  const climate = (features) => [{ domain: ["climate"], supported_features: features }];
+  const { card } = makeCard({}, {
+    states: {
+      "climate.upstairs": { state: "heat_cool", attributes: { supported_features: 399, hvac_modes: ["off", "heat", "cool", "heat_cool"] } },
+      "climate.basic": { state: "heat", attributes: { supported_features: 1 } },
+      "cover.blinds": { state: "open", attributes: { supported_features: 15 } },
+      "media_player.tv": { state: "on", attributes: { supported_features: 0x30000 | 0x180 } },
+      "scene.movie": { state: "scening", attributes: {} },
+      "lock.door": { state: "locked", attributes: { supported_features: 0 } },
+    },
+  });
+  card.hass.services = {
+    climate: {
+      turn_on: { target: { entity: climate([256]) }, fields: {} },
+      turn_off: { target: { entity: climate([128]) }, fields: {} },
+      toggle: { target: { entity: climate([128, 256]) }, fields: {} },
+      set_hvac_mode: { target: { entity: [{ domain: ["climate"] }] }, fields: { hvac_mode: { selector: { state: {} } } } },
+      set_temperature: { target: { entity: climate([1, 2]) }, fields: { temperature: { selector: { number: {} } } } },
+      set_fan_mode: { target: { entity: climate([8]) }, fields: { fan_mode: { required: true, selector: { text: {} } } } },
+    },
+    cover: {
+      open_cover: { target: { entity: [{ domain: ["cover"], supported_features: [1] }] }, fields: {} },
+      open_cover_tilt: { target: { entity: [{ domain: ["cover"], supported_features: [16] }] }, fields: {} },
+    },
+    media_player: {
+      turn_off: { target: { entity: [{ domain: ["media_player"], supported_features: [256] }] }, fields: {} },
+      browse_media: { target: { entity: [{ domain: ["media_player"], supported_features: [131072] }] }, fields: {}, response: { optional: false } },
+      select_sound_mode: { target: { entity: [{ domain: ["media_player"], supported_features: [65536] }] }, fields: { sound_mode: {} } },
+    },
+    scene: {
+      turn_on: { target: { entity: [{ domain: ["scene"] }] }, fields: {} },
+      delete: { target: { entity: [{ integration: "homeassistant", domain: ["scene"] }] }, fields: {} },
+    },
+    lock: {
+      lock: { target: { entity: [{ domain: ["lock"] }] }, fields: {} },
+      open: { target: { entity: [{ domain: ["lock"], supported_features: [1] }] }, fields: {} },
+    },
+  };
+  assert.deepEqual(card._servicesForEntity("climate.upstairs"),
+    ["climate.turn_on", "climate.turn_off", "climate.toggle", "climate.set_hvac_mode", "climate.set_temperature"],
+    "values the card can ask for are offered; free text (the fan mode here) is not");
+  assert.deepEqual(card._servicesForEntity("climate.basic"), ["climate.set_temperature"],
+    "no turn on/off support, no mode list, and no generic fallback that would do nothing");
+  assert.deepEqual(card._servicesForEntity("cover.blinds"), ["cover.open_cover"], "no tilt actions without tilt");
+  assert.deepEqual(card._servicesForEntity("media_player.tv"), ["media_player.turn_off"]);
+  assert.deepEqual(card._servicesForEntity("scene.movie"), ["scene.turn_on"]);
+  assert.deepEqual(card._servicesForEntity("lock.door"), ["lock.lock"]);
+});
+
+function valueCard() {
+  const { card, ws } = makeCard({}, {
+    states: {
+      "climate.upstairs": { state: "heat_cool", attributes: {
+        friendly_name: "Upstairs", supported_features: 3, hvac_modes: ["off", "heat", "cool", "heat_cool"],
+        min_temp: 45, max_temp: 92, target_temp_low: 68, target_temp_high: 74 } },
+      "cover.blinds": { state: "open", attributes: { friendly_name: "Blinds", supported_features: 4, current_position: 40 } },
+      "media_player.tv": { state: "on", attributes: { friendly_name: "TV", supported_features: 4, volume_level: 0.25 } },
+    },
+  });
+  card.hass.config.unit_system = { temperature: "°F" };
+  card.hass.formatEntityState = (st, v) => ({ cool: "Cool", heat: "Heat", heat_cool: "Heat/Cool" })[v] || v;
+  card.hass.services = {
+    climate: {
+      set_hvac_mode: { name: "Set HVAC mode", target: { entity: [{ domain: ["climate"] }] }, fields: { hvac_mode: { selector: { state: { hide_states: ["unavailable"] } } } } },
+      set_temperature: { target: { entity: [{ domain: ["climate"], supported_features: [1, 2] }] }, fields: {} },
+    },
+    cover: { set_cover_position: { target: { entity: [{ domain: ["cover"], supported_features: [4] }] },
+      fields: { position: { required: true, selector: { number: { min: 0, max: 100, unit_of_measurement: "%" } } } } } },
+    media_player: { volume_set: { target: { entity: [{ domain: ["media_player"], supported_features: [4] }] },
+      fields: { volume_level: { required: true, selector: { number: { min: 0, max: 1, step: 0.01 } } } } } },
+  };
+  return { card, ws };
+}
+
+test("actions that need a value take their choices and range from the device", () => {
+  const { card } = valueCard();
+  const mode = card._serviceValueSpec("climate.upstairs", "climate.set_hvac_mode");
+  assert.deepEqual(mode.options.map((o) => o.value), ["off", "heat", "cool", "heat_cool"]);
+  assert.equal(card._actionValueText("climate.upstairs", "climate.set_hvac_mode", { hvac_mode: "cool" }), "Cool");
+  const temp = card._serviceValueSpec("climate.upstairs", "climate.set_temperature");
+  assert.deepEqual([temp.min, temp.max, temp.step], [45, 92, 1]);
+  assert.deepEqual(card._initialValueData(temp, "climate.upstairs"), { target_temp_low: 68, target_temp_high: 74 }, "Heat/Cool keeps a range");
+  assert.equal(card._climateUsesRange(temp, "cool", "climate.upstairs"), false, "Cool uses one temperature");
+  assert.equal(card._actionValueText("climate.upstairs", "climate.set_temperature", { hvac_mode: "cool", temperature: 72 }), "Cool to 72 °F");
+  assert.equal(card._actionValueText("climate.upstairs", "climate.set_temperature", { target_temp_low: 68, target_temp_high: 74 }), "68–74 °F");
+  assert.equal(card._serviceValueSpec("cover.blinds", "cover.set_cover_position").initial, 40, "starts at the current position");
+  assert.equal(card._actionValueText("cover.blinds", "cover.set_cover_position", { position: 30 }), "30%");
+  assert.equal(card._actionValueText("media_player.tv", "media_player.volume_set", { volume_level: 0.3 }), "30%", "volume shows as a percentage");
+});
+
+test("the wizard asks for the value and the timer carries it", async () => {
+  const { card, ws } = valueCard();
+  card._setActionDraft({ mode: "device", entity: "climate.upstairs" });
+  card._openActionWizard("custom", "action");
+  card._pickService("climate.set_hvac_mode");
+  assert.equal(card._actionWizard.step, "value");
+  card._setDraftValue({ hvac_mode: "cool" }, true);
+  assert.equal(card._actionWizard, null);
+  assert.equal(card._actionPillText(card._actionDraftSpec()), "Set HVAC mode: Cool · Upstairs");
+  card._createAndSaveTimer(600, "");
+  await flush();
+  assert.deepEqual(ws[0].service_data.actions,
+    [{ action: "climate.set_hvac_mode", target: { entity_id: "climate.upstairs" }, data: { hvac_mode: "cool" } }]);
+
+  card._setActionDraft({ mode: "device", entity: "cover.blinds" });
+  card._pickService("cover.set_cover_position");
+  assert.deepEqual(card._actionDraft.data, { position: 40 }, "a number starts at the current value");
+  assert.equal(card._actionSummary({ type: "actions", actions: [{ action: "cover.set_cover_position", target: { entity_id: ["cover.blinds"] }, data: { position: 40 } }] }),
+    "Set cover position Blinds: 40%");
+});
+
 test("any device action becomes a Home Assistant action list", async () => {
   const { card, ws } = makeCard();
-  assert.deepEqual(card._servicesForEntity("fan.air_purifier"), ["fan.turn_on", "fan.turn_off", "homeassistant.toggle"]);
+  assert.deepEqual(card._servicesForEntity("fan.air_purifier"), ["fan.turn_on", "fan.turn_off"]);
   card._setActionDraft({ mode: "device", entity: "fan.air_purifier", service: "fan.turn_off" });
   card._createAndSaveTimer(600, "Purifier");
   await flush();
