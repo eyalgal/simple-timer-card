@@ -18,12 +18,19 @@ helpers, MQTT, or timers the card creates itself.
 
 ## 🆕 New in v3
 
-* **Do something when a timer ends.** Turn off the air purifier, say a
-  command, or announce "Laundry is done" on any speaker. Home Assistant runs it,
-  even with every dashboard closed. Needs the optional
+* **Do something when a timer ends.** Turn off the air purifier, set the AC to
+  Cool at 72°, say a command, or announce "Laundry is done" on any speaker. Home
+  Assistant runs it, even with every dashboard closed. Needs the optional
   [companion integration](https://github.com/eyalgal/simple-timer-card-integration).
 
   <img width="1000" alt="Setting up an action when a timer ends, and timers that will turn off a purifier and announce on a speaker" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/release-v3-actions.png" />
+
+* **End at a set time.** Besides Buttons and Keypad, pick the date and time a
+  timer should end, such as turning the heater off at 1:15 PM or watering the
+  garden tomorrow at 6:30 AM. The timer shows when it ends, and you can tap it
+  to change the time. See [End time](CONFIGURATION.md#end-time).
+
+  <img width="1000" alt="Picking an end time for a Heater off timer, the timers showing when they end, and changing a timer's end time" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/release-v3.1-end-time.png" />
 
 * **Every voice timer, automatically.** Voice PE and other ESPHome, Wyoming and
   VoIP satellites get Home Assistant timer lists, and the card finds them on its
@@ -42,8 +49,10 @@ helpers, MQTT, or timers the card creates itself.
 
 * **Every timer in one card**: native timers, voice satellites, Alexa, Google
   Home, helpers, MQTT, timestamps and the card's own timers
-* **Actions when timers end**: devices, commands and announcements, with the
+* **Actions when timers end**: devices (with a mode, temperature or level),
+  commands and announcements, with the
   [companion integration](https://github.com/eyalgal/simple-timer-card-integration)
+* **Three ways to set a timer**: +/- buttons, a keypad, or the time it should end
 * **Auto-discovery**: voice, Alexa and Google Home timers without listing
   every device
 * **Styles**: bars, fills and circles, with drain, fill or milestone progress
