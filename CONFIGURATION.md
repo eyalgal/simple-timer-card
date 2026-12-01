@@ -1043,7 +1043,13 @@ The integration has its own repository,
 2. Add **Simple Timer Card** under **Settings > Devices & services**.
 
 It creates one entity, `sensor.simple_timer_card_timers`, whose state is the
-number of running timers. It needs Home Assistant 2025.6 or later.
+number of running timers. Its attributes are `paused` (the number of paused timers), `next_finishes_at`,
+and `finished` with `finished_timers`: timers that ended and are still waiting
+for **Dismiss** or **Snooze** on the card, each with its `timer_id`, `name` and
+`ended_at`. Automations can use them to keep reminding until someone
+dismisses a timer; set `expire_action: dismiss` on the card for that, since by
+default it dismisses a finished timer on its own after `expire_keep_for`. It
+needs Home Assistant 2025.6 or later.
 
 | Option | Default | Description |
 | ------ | ------- | ----------- |

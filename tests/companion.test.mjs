@@ -74,6 +74,31 @@ test("the companion list is a timer list that uses its own websocket and actions
   ]);
 });
 
+test("a timer that ended while no dashboard was open is dismissed, so the integration stops counting it", async () => {
+  const old = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+  const recent = new Date(Date.now() - 10 * 1000).toISOString();
+  const feed = [
+    item({ timer_id: "stale", status: "finished", remaining: 0, ended_at: old }),
+    item({ timer_id: "ringing", status: "finished", remaining: 0, ended_at: recent }),
+  ];
+  const { card, subs, calls } = makeCard({ entities: [LIST] });
+  card._updateTimers();
+  await flush();
+  subs[0].callback({ type: "timers", timers: feed });
+  card._updateTimers();
+  card._updateTimers();
+  assert.deepEqual(card._timers.map((t) => t.timer_list_timer_id), ["ringing"]);
+  assert.deepEqual(calls.map(([, service, data]) => [service, data.timer_id]), [["remove_timer", "stale"]], "once, and only the stale one");
+
+  const keep = makeCard({ entities: [LIST], expire_action: "dismiss" });
+  keep.card._updateTimers();
+  await flush();
+  keep.subs[0].callback({ type: "timers", timers: feed });
+  keep.card._updateTimers();
+  assert.equal(keep.card._timers.length, 2, "with expire_action: dismiss it waits for someone to dismiss it");
+  assert.deepEqual(keep.calls, []);
+});
+
 test("a typed command becomes a companion timer, once", async () => {
   const { card, ws } = makeCard();
   card._setActionDraft({ mode: "command", command: "turn off the air purifier" });

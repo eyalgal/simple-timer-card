@@ -2453,11 +2453,24 @@ class SimpleTimerCard extends i$2 {
       } else {
         const parsedEnd = Date.parse(item.ended_at);
         const endedAt = item._ended_local || (Number.isFinite(parsedEnd) ? parsedEnd : item._received_at);
-        if (now - endedAt > finishedWindowMs) continue;
+        if (now - endedAt > finishedWindowMs) {
+          // Ended while no dashboard was open, so nobody dismissed it. Dismiss
+          // it now, as this card would have, so the integration stops
+          // counting it as waiting for Dismiss.
+          if (supports.remove && this._isCompanionList(entityId)) this._dismissStaleTimer(timer);
+          continue;
+        }
         out.push({ ...timer, paused: false, end: Math.min(endedAt, now) });
       }
     }
     return out;
+  }
+
+  _dismissStaleTimer(timer) {
+    this._staleDismissed ||= new Set();
+    if (this._staleDismissed.has(timer.id)) return;
+    this._staleDismissed.add(timer.id);
+    this._callTimerListService(timer, "remove_timer", {}, { notifyOnError: false });
   }
 
   _timerListMetaKey(entityId, timerId) {
