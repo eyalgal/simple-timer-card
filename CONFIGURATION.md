@@ -924,6 +924,14 @@ Look for a *Timers* entity on the device page. Until then, use the
 > Wyoming, VoIP and phones are still in review. The card is ready and picks
 > them up as soon as they appear.
 
+> **Known issue: Dismiss doesn't stop a ringing Voice PE.** Dismissing a
+> finished Voice PE timer on the card removes it from Home Assistant, but the
+> Voice PE keeps ringing until you press its center button or say "stop" (it
+> also stops on its own after 15 minutes). The stock firmware has no way for
+> Home Assistant to stop the ringing yet. A Voice PE firmware update
+> ([esphome/home-assistant-voice-pe#677](https://github.com/esphome/home-assistant-voice-pe/pull/677))
+> adds a *Timer ringing* switch that makes this possible.
+
 ```yaml
 type: custom:simple-timer-card
 auto_discover_timer_lists: true
