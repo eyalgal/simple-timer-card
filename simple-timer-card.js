@@ -167,7 +167,7 @@ function _cleanUndefined(obj) {
   return obj;
 }
 
-const CARD_STYLES = ["fill_vertical", "fill_horizontal", "bar_vertical", "bar_horizontal", "circle_vertical", "circle_horizontal", "flipdown"];
+const CARD_STYLES = ["fill_vertical", "fill_horizontal", "bar_vertical", "bar_horizontal", "circle_vertical", "circle_horizontal", "flipdown_vertical", "flipdown_horizontal"];
 // How long one flipdown digit takes to fold, in ms (both halves).
 const FLIP_MS = 600;
 
@@ -175,6 +175,7 @@ const FLIP_MS = 600;
 function _normalizeCardStyle(value) {
   const v = String(value || "").toLowerCase();
   if (v === "circle") return "circle_vertical";
+  if (v === "flipdown") return "flipdown_vertical";
   return CARD_STYLES.includes(v) ? v : "bar_horizontal";
 }
 
@@ -6614,8 +6615,11 @@ class SimpleTimerCard extends i$3 {
 
   // === Flipdown style (v3.2.0) ===
   //
-  // Two rows per timer: the name above centered flip digits, the controls at
-  // the inline end. A digit folds like a split-flap display when it changes.
+  // flipdown_vertical: two Sections rows per timer, the name above big
+  // centered digits, the controls at the inline end.
+  // flipdown_horizontal: one row like the fill styles, with small digits
+  // next to the controls.
+  // A digit folds like a split-flap display when it changes.
 
   // The groups to show: minutes and seconds, hours from an hour, days from a day.
   _flipGroups(ms) {
@@ -6658,18 +6662,19 @@ class SimpleTimerCard extends i$3 {
     `;
   }
 
-  _renderFlipClock(t, ms, now) {
+  _renderFlipClock(t, ms, now, units = false) {
     const groups = this._flipGroups(ms);
     const label = groups.map((g) => `${Number(g.text)}${this._localize(g.unit)}`).join(" ");
+    const digits = groups.reduce((n, g) => n + g.text.length, 0);
     return b`
-      <div class="fd-clock" dir="ltr" role="timer" aria-label=${label}>
+      <div class="fd-clock" dir="ltr" role="timer" aria-label=${label} style="--fd-n:${digits}; --fd-g:${groups.length}">
         ${groups.map((g, gi) => b`
           ${gi ? b`<span class="fd-sep" aria-hidden="true"></span>` : ""}
           <span class="fd-group" aria-hidden="true">
             <span class="fd-digits">
               ${[...g.text].map((ch, i) => this._renderFlipDigit(`${t.id}|${g.unit}|${g.text.length - i}`, ch, now))}
             </span>
-            <span class="fd-unit">${this._localize(g.unit)}</span>
+            ${units ? b`<span class="fd-unit">${this._localize(g.unit)}</span>` : ""}
           </span>
         `)}
       </div>
@@ -6685,8 +6690,7 @@ class SimpleTimerCard extends i$3 {
     const now = Date.now();
     const ended = ring || isFinished;
     const ms = ended ? 0 : (isIdle ? (t.duration || 0) : (Number(t.remaining) || 0));
-    // The digits show the time; the rest follows the name on the same line,
-    // so every timer is the same height.
+    // The digits show the time, so the status only has the rest.
     let meta = "";
     if (ended) meta = timeStr;
     else if (!isIdle) {
@@ -6711,6 +6715,7 @@ class SimpleTimerCard extends i$3 {
     const builtinCount = ended ? 0 : ((isIdle && supportsManualControls) || (!isIdle && supportsPause && supportsManualControls) ? 1 : 0)
       + (supportsManualControls && !isIdle ? 1 : 0);
     const splitButtons = customCount + builtinCount > 3;
+    const noButtons = ended ? !(supportsManualControls || supportsReadOnlyDismiss) : customCount + builtinCount === 0;
     const customRows = Math.min(3, Math.max(1, Math.ceil(customCount / Math.ceil(customCount / 3))));
     const custom = this._renderCustomActionButtons(t, state);
     const actions = ended ? b`
@@ -6729,20 +6734,48 @@ class SimpleTimerCard extends i$3 {
       ` : ""}
       ${supportsManualControls && !isIdle ? b`<button class="action-btn" title=${this._localize("cancel")} @click=${() => this._handleCancel(t)}><ha-icon icon="mdi:close"></ha-icon></button>` : ""}
     `;
+    if (style === "flipdown_horizontal") {
+      const buttonsFirst = this._config.flipdown_buttons === "before_digits" && !ended;
+      const hasButtons = ended ? (supportsManualControls || supportsReadOnlyDismiss) : customCount + builtinCount > 0;
+      const buttons = hasButtons ? b`<div class="${ended ? "chips" : "actions"}" @click=${(e) => e.stopPropagation()}>${ended ? actions : b`${custom}${actions}`}</div>` : "";
+      return b`
+        <li class="card item flip-h ${isPaused ? "paused" : ""} ${ended ? "ended" : ""}${ended ? this._ringAnimationClass() : ""}"
+          style="--tcolor:${color}; --fd-btns:${ended ? 0 : customCount + builtinCount}; ${ended ? "" : rowStyle}"
+          @pointerdown=${ended ? null : acts.down} @pointerup=${ended ? null : acts.up} @pointercancel=${ended ? null : acts.cancel}>
+          ${this._config.flipdown_fill === true ? b`<div class="progress-fill" style="width:${ended ? 100 : (isIdle ? 0 : progress)}%"></div>` : ""}
+          <div class="card-content">
+            <div class="icon-wrap"><ha-icon .icon=${icon}></ha-icon></div>
+            <div class="info">
+              <div class="title">${t.label}</div>
+              ${meta ? b`<div class="status">${meta}</div>` : ""}
+            </div>
+            ${buttonsFirst ? buttons : ""}
+            ${ended ? "" : this._renderFlipClock(t, ms, now)}
+            ${buttonsFirst ? "" : buttons}
+          </div>
+        </li>
+      `;
+    }
+    const showProgress = this._config.flipdown_progress === true;
+    const showUnits = this._config.flipdown_units === true;
+    const subBelow = this._config.flipdown_subtitle === "below";
+    // 104px inside two Sections rows, less the name line and each extra line.
+    const digitHeight = 80 - (showUnits ? 14 : 0) - (showProgress ? 9 : 0) - (subBelow ? 21 : 0);
     return b`
-      <li class="${classes}${ended ? this._ringAnimationClass() : ""}" style="--tcolor:${color}; ${ended ? "" : rowStyle}"
+      <li class="${classes}${ended ? this._ringAnimationClass() : ""}" style="--tcolor:${color}; --fd-wmax:${(digitHeight / 1.46).toFixed(1)}px; ${ended ? "" : rowStyle}"
         @pointerdown=${ended ? null : acts.down} @pointerup=${ended ? null : acts.up} @pointercancel=${ended ? null : acts.cancel}>
-        <div class="fd-row ${splitButtons ? "fd-wide" : ""}">
+        <div class="fd-row ${splitButtons ? "fd-wide" : ""} ${noButtons ? "fd-solo" : ""}">
           <div class="fd-main">
             <div class="fd-head">
               <ha-icon class="fd-icon" .icon=${icon}></ha-icon>
               <span class="fd-title">${t.label}</span>
-              ${meta ? b`<span class="fd-meta">- ${meta}</span>` : ""}
+              ${meta && !subBelow ? b`<span class="fd-meta">- ${meta}</span>` : ""}
             </div>
             <div class="fd-dial">
-              ${this._renderFlipClock(t, ms, now)}
-              ${!ended && !isIdle && !t.count_up ? b`<div class="fd-progress" aria-hidden="true"><span style="width:${progress}%"></span></div>` : ""}
+              ${this._renderFlipClock(t, ms, now, showUnits)}
+              ${showProgress ? b`<div class="fd-progress" aria-hidden="true"><span style="width:${ended || isIdle || t.count_up ? 0 : progress}%"></span></div>` : ""}
             </div>
+            ${meta && subBelow ? b`<div class="fd-sub">${meta}</div>` : ""}
           </div>
           <div class="fd-actions" @click=${(e) => e.stopPropagation()}>
             ${splitButtons ? b`<div class="fd-custom" style="--fd-rows:${customRows}">${custom}</div><div class="fd-builtin">${actions}</div>` : actions}
@@ -7329,7 +7362,7 @@ const layout = this._config.layout;
         ${this._renderCustomTimerPicker("vertical")}
       </div>
     `;
-    const renderFn = style === "flipdown"
+    const renderFn = style.startsWith("flipdown")
       ? this._renderItemFlip.bind(this)
       : (activeTimersLayout === "vertical" ? this._renderItemVertical.bind(this) : this._renderItem.bind(this));
     this._renderedTimerCount = timers.length;
@@ -7360,7 +7393,7 @@ const layout = this._config.layout;
     const moreBelow = moreWhere === "below" ? b`<div class="more-below">${moreBadge}</div>` : "";
     const headTitle = b`<div class="head-title"><h4>${this._localize("active_timers")}</h4>${moreWhere === "header" ? moreBadge : ""}</div>`;
     // Flip digits need the full width, so flipdown is always one per row.
-    const useGrid = style !== "flipdown" && ((activeTimersLayout === "vertical") || (style === "circle_vertical"));
+    const useGrid = !style.startsWith("flipdown") && ((activeTimersLayout === "vertical") || (style === "circle_vertical"));
     const cols = (useGrid && shownTimers.length > 1) ? 2 : 1;
     const listClass = useGrid ? `list vgrid cols-${cols}` : "list";
     const activeCard = style.startsWith("fill_") ? b`
@@ -7553,11 +7586,18 @@ const layout = this._config.layout;
       .fd-row { width: 100%; display: grid; align-items: center; column-gap: 4px;
         grid-template-columns: minmax(var(--fd-side, 40px), 1fr) minmax(0, auto) minmax(var(--fd-side, 40px), 1fr); }
       .item.flip.ended .fd-row { --fd-side: 84px; }
-      .fd-main { grid-column: 2; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      /* No buttons: the name can use the whole width. */
+      .item.flip .fd-row.fd-solo { --fd-side: 0px; column-gap: 0; }
+      /* The digits take the room the controls leave, up to --fd-wmax wide. */
+      .fd-row { --fd-reserve: 96px; }
+      .fd-row.fd-wide { --fd-reserve: 150px; }
+      .item.flip.ended .fd-row { --fd-reserve: 180px; }
+      .fd-main { grid-column: 2; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
       .fd-head { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
       .fd-icon { --mdc-icon-size: 18px; color: var(--tcolor, var(--primary-color)); flex: 0 0 auto; }
       .fd-title { font-size: 14px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 2ch; }
       .fd-meta { font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; min-width: 0; }
+      .fd-sub { font-size: 13px; line-height: 17px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
       .fd-actions { grid-column: 3; justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 2px; }
       .fd-actions .action-btn { display: inline-flex; }
       .fd-row.fd-wide .fd-actions { flex-direction: row; gap: 4px; }
@@ -7568,14 +7608,19 @@ const layout = this._config.layout;
       .fd-row.fd-wide { grid-template-columns: minmax(0, 1fr) auto; }
       .fd-row.fd-wide .fd-main { grid-column: 1; }
       .fd-row.fd-wide .fd-actions { grid-column: 2; }
-      .fd-clock { display: flex; align-items: flex-start; gap: 6px;
-        --fd-w: 26px; --fd-h: 38px; --fd-font: 28px; --fd-radius: 7px;
+      .fd-clock { display: flex; align-items: flex-start; --fd-gap: 6px; --fd-dgap: 3px; gap: var(--fd-gap);
+        --fd-w: clamp(14px, calc((100cqi - var(--fd-reserve, 96px) - (var(--fd-n) - var(--fd-g)) * var(--fd-dgap) - (var(--fd-g) - 1) * (2 * var(--fd-gap) + 4px)) / var(--fd-n)), var(--fd-wmax, 40px));
+        --fd-h: calc(var(--fd-w) * 1.46); --fd-font: calc(var(--fd-w) * 1.08); --fd-radius: calc(var(--fd-w) * .26);
         --fd-tile: color-mix(in srgb, var(--primary-text-color) 8%, var(--ha-card-background, var(--card-background-color, #fff)));
         --fd-ink: var(--primary-text-color); }
       .fd-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-      .fd-digits { display: flex; gap: 3px; }
+      .fd-digits { display: flex; gap: var(--fd-dgap); }
       .fd-unit { font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); }
-      .fd-sep { align-self: flex-start; height: var(--fd-h); display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 4px; }
+      .fd-dial { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+      .fd-progress { width: 100%; height: 3px; border-radius: 3px; overflow: hidden;
+        background: color-mix(in srgb, var(--tcolor, var(--primary-color)) 18%, transparent); }
+      .fd-progress > span { display: block; height: 100%; border-radius: 3px; background: var(--tcolor, var(--primary-color)); transition: width .25s linear; }
+      .fd-sep { align-self: flex-start; height: var(--fd-h); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--fd-h) * .16); width: 4px; }
       .fd-sep::before, .fd-sep::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--tcolor, var(--primary-color)); opacity: .75; }
       .fd-digit { position: relative; width: var(--fd-w); height: var(--fd-h); perspective: 220px;
         font-size: var(--fd-font); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fd-ink); }
@@ -7595,11 +7640,13 @@ const layout = this._config.layout;
       @media (prefers-reduced-motion: reduce) { .fd-leaf-top, .fd-leaf-bottom { display: none; } }
       .item.flip.paused .fd-digit { opacity: .55; }
       .item.flip.ended .fd-clock { --fd-tile: color-mix(in srgb, var(--tcolor, var(--primary-color)) 22%, var(--ha-card-background, var(--card-background-color, #fff))); }
-      .fd-dial { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
-      .fd-progress { width: 100%; height: 3px; border-radius: 3px; overflow: hidden;
-        background: color-mix(in srgb, var(--tcolor, var(--primary-color)) 18%, transparent); }
-      .fd-progress > span { display: block; height: 100%; border-radius: 3px; background: var(--tcolor, var(--primary-color)); transition: width .25s linear; }
-      @container stc (max-width: 300px) { .fd-clock { --fd-w: 21px; --fd-h: 31px; --fd-font: 22px; --fd-radius: 6px; gap: 4px; } }
+      /* Horizontal: small digits next to the controls. The buttons have room
+         around their icons, so the digits sit closer to them. */
+      .item.flip-h .fd-clock + .actions, .item.flip-h .actions + .fd-clock { margin-inline-start: -8px; }
+      .item.flip-h { container: stc / inline-size; }
+      .item.flip-h .fd-clock { flex: 0 0 auto; --fd-gap: 3px; --fd-dgap: 2px; --fd-wmax: 24px; --fd-reserve: calc(150px + var(--fd-btns, 0) * 36px); }
+      @container stc (max-width: 300px) { .item.flip-h .icon-wrap { display: none; } .item.flip-h .fd-clock { --fd-reserve: calc(102px + var(--fd-btns, 0) * 36px); } }
+      .item.flip-h.paused .fd-digit { opacity: .55; }
       .item { box-sizing: border-box; position: relative; border-radius: var(--ha-card-border-radius, 12px); overflow: hidden; padding: 8px 0; min-height: 56px; background: var(--stc-item-background, transparent); }
       .item .info { display: flex; flex-direction: column; justify-content: center; height: 36px; flex: 1; overflow: hidden; }
       .item .title { font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
@@ -8561,6 +8608,11 @@ _pinnedTimerValueChanged(ev, index) {
       group_by: "none",
       device_label: "auto",
       target_picker: "auto",
+      flipdown_progress: false,
+      flipdown_units: false,
+      flipdown_subtitle: "title",
+      flipdown_fill: false,
+      flipdown_buttons: "after_digits",
     };
 
     const cleaned = { ...(config || {}) };
@@ -8840,7 +8892,16 @@ _pinnedTimerValueChanged(ev, index) {
         { value: "bar_horizontal", label: "Progress bar (horizontal)" },
         { value: "circle_vertical", label: "Circle (vertical)" },
         { value: "circle_horizontal", label: "Circle (horizontal)" },
-        { value: "flipdown", label: "Flipdown" },
+        { value: "flipdown_vertical", label: "Flipdown (vertical)" },
+        { value: "flipdown_horizontal", label: "Flipdown (horizontal)" },
+      ],
+      flipdown_subtitle: [
+        { value: "title", label: "Next to the name" },
+        { value: "below", label: "Below the digits" },
+      ],
+      flipdown_buttons: [
+        { value: "after_digits", label: "After the digits" },
+        { value: "before_digits", label: "Before the digits" },
       ],
       progress_mode: [
         { value: "drain", label: "Drain" },
@@ -8951,8 +9012,40 @@ _pinnedTimerValueChanged(ev, index) {
         <mwc-list-item value="bar_horizontal">Progress bar (horizontal)</mwc-list-item>
         <mwc-list-item value="circle_vertical">Circle (vertical)</mwc-list-item>
         <mwc-list-item value="circle_horizontal">Circle (horizontal)</mwc-list-item>
-        <mwc-list-item value="flipdown">Flipdown</mwc-list-item>
+        <mwc-list-item value="flipdown_vertical">Flipdown (vertical)</mwc-list-item>
+        <mwc-list-item value="flipdown_horizontal">Flipdown (horizontal)</mwc-list-item>
       </ha-select>
+      ${this._config.style === "flipdown_vertical" ? b`
+        <label class="toggle-row">
+          <ha-switch .checked=${this._config.flipdown_units === true} .configValue=${"flipdown_units"} @change=${this._valueChanged}></ha-switch>
+          <div class="toggle-text">
+            <span class="toggle-title">Show unit labels</span>
+            <span class="toggle-desc">D, H, M and S below the digits. The digits get smaller to make room.</span>
+          </div>
+        </label>
+        <label class="toggle-row">
+          <ha-switch .checked=${this._config.flipdown_progress === true} .configValue=${"flipdown_progress"} @change=${this._valueChanged}></ha-switch>
+          <div class="toggle-text">
+            <span class="toggle-title">Show a progress line</span>
+            <span class="toggle-desc">A thin line below the digits. The digits get smaller to make room.</span>
+          </div>
+        </label>
+        <ha-select label="Status" helper="Where a timer's status goes, such as Paused or what happens when it ends." naturalMenuWidth fixedMenuPosition .value=${this._config.flipdown_subtitle || "title"} .configValue=${"flipdown_subtitle"} .options=${SELECT_OPTIONS.flipdown_subtitle} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
+          ${SELECT_OPTIONS.flipdown_subtitle.map((o) => b`<mwc-list-item value=${o.value}>${o.label}</mwc-list-item>`)}
+        </ha-select>
+      ` : ""}
+      ${this._config.style === "flipdown_horizontal" ? b`
+        <label class="toggle-row">
+          <ha-switch .checked=${this._config.flipdown_fill === true} .configValue=${"flipdown_fill"} @change=${this._valueChanged}></ha-switch>
+          <div class="toggle-text">
+            <span class="toggle-title">Background fill</span>
+            <span class="toggle-desc">Fill the row with the timer's color as time passes.</span>
+          </div>
+        </label>
+        <ha-select label="Buttons" helper="Where the buttons go in the row." naturalMenuWidth fixedMenuPosition .value=${this._config.flipdown_buttons || "after_digits"} .configValue=${"flipdown_buttons"} .options=${SELECT_OPTIONS.flipdown_buttons} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
+          ${SELECT_OPTIONS.flipdown_buttons.map((o) => b`<mwc-list-item value=${o.value}>${o.label}</mwc-list-item>`)}
+        </ha-select>
+      ` : ""}
     `;
 
     const displayContent = b`

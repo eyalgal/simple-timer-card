@@ -239,7 +239,7 @@ test("the timer list blueprint watches every event type and filters by name", ()
 
 test("flipdown shows minutes and seconds, adds hours and days as needed", () => {
   const { card } = makeCard({ style: "flipdown" });
-  assert.equal(card._config.style, "flipdown");
+  assert.equal(card._config.style, "flipdown_vertical", "flipdown from the v3.2.0 pre-release still works");
   const units = (ms) => card._flipGroups(ms).map((g) => `${g.unit}${g.text}`).join(" ");
   assert.equal(units(65000), "m01 s05");
   assert.equal(units(2 * 3600000 + 25 * 60000 + 7000), "h02 m25 s07");
@@ -248,7 +248,7 @@ test("flipdown shows minutes and seconds, adds hours and days as needed", () => 
 
 test("a flipdown digit folds when it changes, once per change", async () => {
   const timers = { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta", remaining: 125.5 })] };
-  const { card, connection } = await withTimers({ entities: [KITCHEN], style: "flipdown" }, timers);
+  const { card, connection } = await withTimers({ entities: [KITCHEN], style: "flipdown_vertical" }, timers);
   document.body.appendChild(card);
   await card.updateComplete;
   const row = () => card.shadowRoot.querySelector("li.item.flip");
@@ -274,7 +274,7 @@ test("flipdown keeps a timer two rows tall with many custom buttons", async () =
   const buttons = [{ action: "add", amount: "5m" }, { action: "reduce", amount: "1m" }, { action: "restart" }, { action: "finish" }, { action: "add", amount: "1h" }];
   const timers = { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta" })] };
   for (const [count, split] of [[1, false], [5, true]]) {
-    const { card } = await withTimers({ entities: [KITCHEN], style: "flipdown", buttons: buttons.slice(0, count) }, timers);
+    const { card } = await withTimers({ entities: [KITCHEN], style: "flipdown_vertical", buttons: buttons.slice(0, count) }, timers);
     document.body.appendChild(card);
     await card.updateComplete;
     const actions = card.shadowRoot.querySelector(".fd-actions");
@@ -287,4 +287,46 @@ test("flipdown keeps a timer two rows tall with many custom buttons", async () =
     }
     card.remove();
   }
+});
+
+test("flipdown options: unit labels, progress line and status placement; horizontal fill and button order", async () => {
+  const timers = { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta", status: "paused" })] };
+  const render = async (config) => {
+    const { card } = await withTimers({ entities: [KITCHEN], ...config }, timers);
+    document.body.appendChild(card);
+    await card.updateComplete;
+    return card;
+  };
+
+  let card = await render({ style: "flipdown_vertical" });
+  let root = card.shadowRoot;
+  assert.equal(root.querySelector(".fd-unit"), null, "no unit labels by default");
+  assert.equal(root.querySelector(".fd-progress"), null, "no progress line by default");
+  assert.ok(root.querySelector(".fd-head .fd-meta"), "status next to the name by default");
+  const biggest = parseFloat(root.querySelector("li.flip").style.getPropertyValue("--fd-wmax"));
+  card.remove();
+
+  card = await render({ style: "flipdown_vertical", flipdown_units: true, flipdown_progress: true, flipdown_subtitle: "below" });
+  root = card.shadowRoot;
+  assert.equal(root.querySelectorAll(".fd-unit").length, 2);
+  assert.ok(root.querySelector(".fd-progress"));
+  assert.equal(root.querySelector(".fd-head .fd-meta"), null);
+  assert.ok(root.querySelector(".fd-main > .fd-sub"), "status below the digits");
+  assert.ok(parseFloat(root.querySelector("li.flip").style.getPropertyValue("--fd-wmax")) < biggest, "digits shrink to make room");
+  card.remove();
+
+  card = await render({ style: "flipdown_horizontal", flipdown_units: true });
+  root = card.shadowRoot;
+  assert.equal(root.querySelector(".progress-fill"), null, "no background fill by default");
+  assert.equal(root.querySelector(".fd-unit"), null, "horizontal never shows unit labels");
+  let order = [...root.querySelector(".flip-h .card-content").children].map((el) => el.className);
+  assert.ok(order.indexOf("fd-clock") < order.indexOf("actions"), "buttons after the digits by default");
+  card.remove();
+
+  card = await render({ style: "flipdown_horizontal", flipdown_fill: true, flipdown_buttons: "before_digits" });
+  root = card.shadowRoot;
+  assert.ok(root.querySelector(".flip-h .progress-fill"));
+  order = [...root.querySelector(".flip-h .card-content").children].map((el) => el.className);
+  assert.ok(order.indexOf("actions") < order.indexOf("fd-clock"), "buttons before the digits");
+  card.remove();
 });
