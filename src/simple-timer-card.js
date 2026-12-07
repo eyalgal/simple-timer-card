@@ -6576,7 +6576,7 @@ class SimpleTimerCard extends LitElement {
     return html`
       <div class="fd-clock" dir="ltr" role="timer" aria-label=${label} style="--fd-n:${digits}; --fd-g:${groups.length}">
         ${groups.map((g, gi) => html`
-          ${gi ? html`<span class="fd-sep" aria-hidden="true"></span>` : ""}
+          ${gi ? html`<span class="fd-sep ${groups[gi - 1].unit === "d" ? "fd-sep-day" : ""}" aria-hidden="true"></span>` : ""}
           <span class="fd-group" aria-hidden="true">
             <span class="fd-digits">
               ${[...g.text].map((ch, i) => this._renderFlipDigit(`${t.id}|${g.unit}|${g.text.length - i}`, ch, now))}
@@ -7529,6 +7529,8 @@ const layout = this._config.layout;
       .fd-progress > span { display: block; height: 100%; border-radius: 3px; background: var(--tcolor, var(--primary-color)); transition: width .25s linear; }
       .fd-sep { align-self: flex-start; height: var(--fd-h); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--fd-h) * .16); width: 4px; }
       .fd-sep::before, .fd-sep::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--tcolor, var(--primary-color)); opacity: .75; }
+      /* Days are followed by a space, not a colon: 2 05:30. */
+      .fd-sep.fd-sep-day::before, .fd-sep.fd-sep-day::after { content: none; }
       .fd-digit { position: relative; width: var(--fd-w); height: var(--fd-h); perspective: 220px;
         font-size: var(--fd-font); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fd-ink); }
       .fd-half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--fd-tile); backface-visibility: hidden; }

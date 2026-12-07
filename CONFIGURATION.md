@@ -116,7 +116,7 @@ show_active_header: true
 
 Two flip-clock styles show each timer's time as flip digits. A digit flips when
 it changes. They show minutes and seconds, add hours from an hour, and show
-days, hours and minutes from a day. The digits follow your theme in light and
+days, hours and minutes from a day, with a space after the days (*2 05:30*). The digits follow your theme in light and
 dark mode, and the timer's color marks its icon and the separators. A paused
 timer dims its digits. With reduced motion turned on in your device settings,
 the digits change without flipping.

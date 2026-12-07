@@ -330,3 +330,13 @@ test("flipdown options: unit labels, progress line and status placement; horizon
   assert.ok(order.indexOf("actions") < order.indexOf("fd-clock"), "buttons before the digits");
   card.remove();
 });
+
+test("flipdown separates days from hours with a space, not a colon", async () => {
+  const timers = { [KITCHEN]: [listItem({ timer_id: "a", name: "Trip", created_duration: 3 * 86400, total_duration: 3 * 86400, remaining: 2 * 86400 + 5 * 3600 + 1800 })] };
+  const { card } = await withTimers({ entities: [KITCHEN], style: "flipdown_vertical" }, timers);
+  document.body.appendChild(card);
+  await card.updateComplete;
+  const seps = [...card.shadowRoot.querySelectorAll(".fd-sep")].map((el) => el.classList.contains("fd-sep-day"));
+  assert.deepEqual(seps, [true, false]);
+  card.remove();
+});
