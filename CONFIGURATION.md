@@ -103,7 +103,7 @@ show_active_header: true
 | `type`               | string  | **required**     | `custom:simple-timer-card`                                                                   |
 | `title`              | string  | `null`           | Optional card title                                                                          |
 | `layout`             | string  | `horizontal`     | Card layout when no timers are running: `horizontal` or `vertical`                           |
-| `style`              | string  | `bar_horizontal` | Active timer style: `bar_horizontal`, `bar_vertical`, `fill_horizontal`, `fill_vertical`, `circle_vertical`, `circle_horizontal` |
+| `style`              | string  | `bar_horizontal` | Active timer style: `bar_horizontal`, `bar_vertical`, `fill_horizontal`, `fill_vertical`, `circle_vertical`, `circle_horizontal`, or `flipdown` (big flip-clock digits, two rows per timer) |
 | `progress_mode`      | string  | `drain`          | How the progress indicator fills: `drain`, `fill`, or `milestones` (bar styles only)         |
 | `language`           | string  | auto             | UI language. Defaults to your Home Assistant language. See [Language support](#-language-support). |
 | `show_active_header` | boolean | `true`           | Show the "Active Timers" heading above running timers                                        |
@@ -111,6 +111,26 @@ show_active_header: true
 | `max_rows`           | number  | all              | Show this many timers. A small **+N ⌄** chip shows the rest. It sits next to *Active Timers* or the card title, so it adds no height; a card with neither shows it below the rows. |
 | `group_by`           | string  | `none`           | Group timers under headers: `device`, `area`, `source`, or `none`. Headers appear only with two or more groups. |
 | `device_label`       | string  | `auto`           | Add the device or area to the status line of voice timers: `auto` (when the card shows two or more satellites, and not grouped by device or area), `device`, `area`, or `none` |
+
+### Flipdown
+
+`style: flipdown` shows each timer as big flip-clock digits, centered, with the
+timer's name and status above (*Heater - then Turn off Space heater*,
+*Laundry - Paused*) and its controls at the end of the row (the right side, or
+the left in right-to-left languages). A digit flips when it changes. It shows
+minutes and seconds, adds hours from an hour, and shows days, hours and minutes
+from a day.
+
+Each timer takes two rows in a Sections dashboard. The digits follow your theme
+in light and dark mode, and the timer's color marks its icon, the separators
+and the progress line. A paused timer dims its digits; a finished one tints
+them in its color. With reduced motion turned on in your device settings, the
+digits change without flipping.
+
+```yaml
+type: custom:simple-timer-card
+style: flipdown
+```
 
 ---
 
@@ -638,7 +658,9 @@ not receive the `/finished` event.
 
 Buttons sit before the start / pause control in the bar, fill and
 `circle_horizontal` styles, following the page direction. In `circle_vertical`
-they appear in the corner opposite the cancel X.
+they appear in the corner opposite the cancel X. In `flipdown` they stack beside
+the digits, up to three per column, with start / pause and cancel at the edge,
+so a timer stays two rows tall.
 
 > A pinned timer's buttons appear once it is started (its default `show_when` is running + paused, so the idle tile in the tray shows only the start control). The buttons carry over to the live timer it creates.
 
@@ -930,7 +952,9 @@ Look for a *Timers* entity on the device page. Until then, use the
 > also stops on its own after 15 minutes). The stock firmware has no way for
 > Home Assistant to stop the ringing yet. A Voice PE firmware update
 > ([esphome/home-assistant-voice-pe#677](https://github.com/esphome/home-assistant-voice-pe/pull/677))
-> adds a *Timer ringing* switch that makes this possible.
+> adds a *Timer ringing* switch. Once your Voice PE has it, **Dismiss** and
+> **Snooze** on the card turn it off, so the ringing stops. The card's own
+> clean-up after `expire_keep_for` leaves a ringing device alone.
 
 ```yaml
 type: custom:simple-timer-card

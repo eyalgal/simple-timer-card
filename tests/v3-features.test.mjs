@@ -236,3 +236,55 @@ test("the timer list blueprint watches every event type and filters by name", ()
   assert.match(blueprint.conditions[1].value_template, /trigger\.timer\.name/);
 });
 
+
+test("flipdown shows minutes and seconds, adds hours and days as needed", () => {
+  const { card } = makeCard({ style: "flipdown" });
+  assert.equal(card._config.style, "flipdown");
+  const units = (ms) => card._flipGroups(ms).map((g) => `${g.unit}${g.text}`).join(" ");
+  assert.equal(units(65000), "m01 s05");
+  assert.equal(units(2 * 3600000 + 25 * 60000 + 7000), "h02 m25 s07");
+  assert.equal(units(3 * 86400000 + 4 * 3600000 + 59 * 60000), "d3 h04 m59");
+});
+
+test("a flipdown digit folds when it changes, once per change", async () => {
+  const timers = { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta", remaining: 125.5 })] };
+  const { card, connection } = await withTimers({ entities: [KITCHEN], style: "flipdown" }, timers);
+  document.body.appendChild(card);
+  await card.updateComplete;
+  const row = () => card.shadowRoot.querySelector("li.item.flip");
+  assert.ok(row(), "renders the flipdown row");
+  assert.equal(row().querySelector(".fd-clock").getAttribute("aria-label"), "2m 5s");
+  assert.equal(row().querySelectorAll(".fd-leaf-top").length, 0, "nothing folds on the first render");
+
+  connection.subs[0].callback({ type: "timers", timers: [listItem({ timer_id: "a", name: "Pasta", remaining: 124.5 })] });
+  card._updateTimers();
+  card.requestUpdate();
+  await card.updateComplete;
+  const leaves = row().querySelectorAll(".fd-leaf-top");
+  assert.equal(leaves.length, 1, "only the digit that changed folds");
+  assert.equal(leaves[0].textContent.trim(), "5", "the old digit folds away");
+
+  card.requestUpdate();
+  await card.updateComplete;
+  assert.equal(row().querySelector(".fd-leaf-top"), leaves[0], "a render during the fold keeps it running");
+  card.remove();
+});
+
+test("flipdown keeps a timer two rows tall with many custom buttons", async () => {
+  const buttons = [{ action: "add", amount: "5m" }, { action: "reduce", amount: "1m" }, { action: "restart" }, { action: "finish" }, { action: "add", amount: "1h" }];
+  const timers = { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta" })] };
+  for (const [count, split] of [[1, false], [5, true]]) {
+    const { card } = await withTimers({ entities: [KITCHEN], style: "flipdown", buttons: buttons.slice(0, count) }, timers);
+    document.body.appendChild(card);
+    await card.updateComplete;
+    const actions = card.shadowRoot.querySelector(".fd-actions");
+    assert.equal(actions.querySelectorAll(".action-btn").length, count + 2);
+    if (!split) {
+      assert.equal(actions.querySelector(".fd-custom"), null, "three buttons stack in one column");
+    } else {
+      assert.equal(actions.querySelector(".fd-custom").style.getPropertyValue("--fd-rows"), "3", "at most three per column");
+      assert.equal(actions.querySelector(".fd-builtin").querySelectorAll(".action-btn").length, 2, "pause and cancel stay together at the edge");
+    }
+    card.remove();
+  }
+});

@@ -5,7 +5,7 @@
  *
  * Author: eyalgal
  * License: MIT
- * Version: 3.1.0
+ * Version: 3.2.0
  * For more information, visit: https://github.com/eyalgal/simple-timer-card
  */
 
@@ -13,9 +13,10 @@ import { html, LitElement, css } from "lit";
 import { html as shtml, literal } from "lit/static-html.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
+import { keyed } from "lit/directives/keyed.js";
 import { MAX_TIMER_SECONDS, TIMER_INPUTS, normalizeTimerInput, durationDigitFields, durationDigitsToSeconds, secondsToDurationDigits, editDurationDigits } from "./duration-input.js";
 
-const cardVersion="3.1.0";
+const cardVersion="3.2.0";
 
 const DAY_IN_MS = 86400000;
 const YEAR_IN_MS = 365 * DAY_IN_MS;
@@ -72,7 +73,9 @@ function _cleanUndefined(obj) {
   return obj;
 }
 
-const CARD_STYLES = ["fill_vertical", "fill_horizontal", "bar_vertical", "bar_horizontal", "circle_vertical", "circle_horizontal"];
+const CARD_STYLES = ["fill_vertical", "fill_horizontal", "bar_vertical", "bar_horizontal", "circle_vertical", "circle_horizontal", "flipdown"];
+// How long one flipdown digit takes to fold, in ms (both halves).
+const FLIP_MS = 600;
 
 // `circle` was the only circle style before 2.9.0 and was laid out vertically.
 function _normalizeCardStyle(value) {
@@ -3921,6 +3924,9 @@ class SimpleTimerCard extends LitElement {
       }
     }
     const currentIds = new Set(this._timers.map((t) => t.id));
+    if (this._flipSlots) {
+      for (const slot of this._flipSlots.keys()) if (!currentIds.has(slot.split("|")[0])) this._flipSlots.delete(slot);
+    }
     for (const id of this._expirationTimes.keys()) {
       if (!currentIds.has(id)) this._expirationTimes.delete(id);
     }
@@ -5160,7 +5166,9 @@ class SimpleTimerCard extends LitElement {
     this._stopAudioForTimer(timer.id);
     if (timer.source === "timer_list") {
       // Hide right away; removing it from Home Assistant clears it on every
-      // dashboard. A satellite that is still ringing has to be stopped there.
+      // dashboard. The card's own clean-up after expire_keep_for leaves a
+      // ringing satellite alone; someone tapping Dismiss stops it.
+      if (!timer._isBeingRemoved) this._stopSatelliteRinging(timer);
       this._dismissed.add(`${timer.source_entity}:${timer.id}`);
       if (timer.supports?.remove) this._callTimerListService(timer, "remove_timer", {}, { notifyOnError: false });
       this.requestUpdate();
@@ -5184,6 +5192,22 @@ class SimpleTimerCard extends LitElement {
     }
   }
 
+  // Removing a finished timer from a satellite's timer list does not stop the
+  // device ringing. Voice PE firmware with esphome/home-assistant-voice-pe#677
+  // has a "Timer ringing" switch on the same device that does.
+  _stopSatelliteRinging(timer) {
+    if (!this.hass || this._isCompanionList(timer.source_entity)) return;
+    const deviceId = this.hass.entities?.[timer.source_entity]?.device_id;
+    if (!deviceId) return;
+    for (const [entityId, entry] of Object.entries(this.hass.entities || {})) {
+      if (entry?.device_id !== deviceId || !entityId.startsWith("switch.")) continue;
+      const st = this.hass.states?.[entityId];
+      const name = String(st?.attributes?.friendly_name || "").toLowerCase();
+      if (!entityId.endsWith("_timer_ringing") && !name.endsWith("timer ringing")) continue;
+      if (st?.state === "on") this.hass.callService("switch", "turn_off", { entity_id: entityId });
+    }
+  }
+
   _handleSnooze(timer) {
     if (this._isActionThrottled("snooze", timer.id)) return;
     this._ringingTimers.delete(timer.id);
@@ -5198,6 +5222,7 @@ class SimpleTimerCard extends LitElement {
     const newEndTime = Date.now() + newDurationMs;
     if (timer.source === "timer_list") {
       if (!timer.supports?.snooze) return this._timerListUnsupported();
+      this._stopSatelliteRinging(timer);
       if (timer.supports.restart_service) {
         this._callTimerListService(timer, "restart_timer", { duration: this._formatDurationForService(Math.round(newDurationMs / 1000)) });
       } else {
@@ -6494,6 +6519,146 @@ class SimpleTimerCard extends LitElement {
     }
   }
 
+  // === Flipdown style (v3.2.0) ===
+  //
+  // Two rows per timer: the name above centered flip digits, the controls at
+  // the inline end. A digit folds like a split-flap display when it changes.
+
+  // The groups to show: minutes and seconds, hours from an hour, days from a day.
+  _flipGroups(ms) {
+    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    if (d) return [{ unit: "d", text: String(d) }, { unit: "h", text: pad(h) }, { unit: "m", text: pad(m) }];
+    if (total >= 3600) return [{ unit: "h", text: pad(h) }, { unit: "m", text: pad(m) }, { unit: "s", text: pad(sec) }];
+    return [{ unit: "m", text: pad(m) }, { unit: "s", text: pad(sec) }];
+  }
+
+  // One digit. When it changes, the top half of the old digit folds down onto
+  // the new one. keyed() restarts the fold for each change, so a render in
+  // the middle of it does not restart or cut it short.
+  _renderFlipDigit(slot, value, now) {
+    this._flipSlots ||= new Map();
+    let st = this._flipSlots.get(slot);
+    if (!st) {
+      st = { cur: value, prev: null, at: 0 };
+      this._flipSlots.set(slot, st);
+    } else if (st.cur !== value) {
+      st.prev = st.cur;
+      st.cur = value;
+      st.at = now;
+    }
+    st.seen = now;
+    const folding = st.prev != null && now - st.at < FLIP_MS;
+    return html`
+      <span class="fd-digit">
+        <span class="fd-half fd-top"><span>${st.cur}</span></span>
+        <span class="fd-half fd-bottom"><span>${folding ? st.prev : st.cur}</span></span>
+        ${folding ? keyed(st.at, html`
+          <span class="fd-half fd-top fd-leaf-top" aria-hidden="true"><span>${st.prev}</span></span>
+          <span class="fd-half fd-bottom fd-leaf-bottom" aria-hidden="true"><span>${st.cur}</span></span>
+        `) : ""}
+      </span>
+    `;
+  }
+
+  _renderFlipClock(t, ms, now) {
+    const groups = this._flipGroups(ms);
+    const label = groups.map((g) => `${Number(g.text)}${this._localize(g.unit)}`).join(" ");
+    return html`
+      <div class="fd-clock" dir="ltr" role="timer" aria-label=${label}>
+        ${groups.map((g, gi) => html`
+          ${gi ? html`<span class="fd-sep" aria-hidden="true"></span>` : ""}
+          <span class="fd-group" aria-hidden="true">
+            <span class="fd-digits">
+              ${[...g.text].map((ch, i) => this._renderFlipDigit(`${t.id}|${g.unit}|${g.text.length - i}`, ch, now))}
+            </span>
+            <span class="fd-unit">${this._localize(g.unit)}</span>
+          </span>
+        `)}
+      </div>
+    `;
+  }
+
+  _renderItemFlip(t, style) {
+    if (this._editingTimerId === t.id) {
+      return this._editingEndTime ? this._renderEndTimeEditor(t, style) : this._renderInlineEditor(t, style);
+    }
+    const state = this._getTimerRenderState(t, style);
+    const { isPaused, isIdle, isFinished, color, icon, ring, pct, pctLeft, supportsPause, supportsManualControls, supportsSnooze, timeStr, supportsReadOnlyDismiss } = state;
+    const now = Date.now();
+    const ended = ring || isFinished;
+    const ms = ended ? 0 : (isIdle ? (t.duration || 0) : (Number(t.remaining) || 0));
+    // The digits show the time; the rest follows the name on the same line,
+    // so every timer is the same height.
+    let meta = "";
+    if (ended) meta = timeStr;
+    else if (!isIdle) {
+      const parts = [];
+      if (isPaused) parts.push(this._localize("paused"));
+      if (t.end_time && !t.auto_label && !t.count_up) {
+        parts.push(this._localize(isPaused ? "would_end_at" : "ends_at").replace("{time}", this._formatEndClock(now + ms)));
+      }
+      if (t.context_label) parts.push(t.context_label);
+      meta = parts.join(" · ");
+    }
+    const isRunning = !t.idle && !t.paused && !t.finished;
+    const canEdit = t.source === "timer" && !isRunning;
+    const acts = this._rowActionHandlers(t, canEdit);
+    const rowStyle = (canEdit || this._hasAnyRowAction(t) || this._canEditEndTime(t)) ? "cursor: pointer;" : "";
+    const progress = this._config.progress_mode === "drain" ? pctLeft : pct;
+    const classes = ["item", "flip", isPaused ? "paused" : "", ended ? "ended" : "", t.count_up ? "count-up" : ""].filter(Boolean).join(" ");
+    // Up to three buttons stack in one column. With more, the custom buttons
+    // get columns of their own and start/pause/cancel stay together at the
+    // edge, so the timer stays two rows tall.
+    const customCount = ended ? 0 : this._visibleCustomButtons(t, state).length;
+    const builtinCount = ended ? 0 : ((isIdle && supportsManualControls) || (!isIdle && supportsPause && supportsManualControls) ? 1 : 0)
+      + (supportsManualControls && !isIdle ? 1 : 0);
+    const splitButtons = customCount + builtinCount > 3;
+    const customRows = Math.min(3, Math.max(1, Math.ceil(customCount / Math.ceil(customCount / 3))));
+    const custom = this._renderCustomActionButtons(t, state);
+    const actions = ended ? html`
+      ${supportsManualControls ? html`
+        ${supportsSnooze ? html`<button class="chip" @click=${() => this._handleSnooze(t)}>${this._localize("snooze")}</button>` : ""}
+        <button class="chip" @click=${() => this._handleDismiss(t)}>${this._localize("dismiss")}</button>
+      ` : supportsReadOnlyDismiss ? html`<button class="chip" @click=${() => this._handleDismiss(t)}>${this._localize("dismiss")}</button>` : ""}
+    ` : html`
+      ${splitButtons ? "" : custom}
+      ${isIdle && supportsManualControls ? html`
+        <button class="action-btn" title=${this._localize("start")} @click=${() => this._handleStart(t)}><ha-icon icon="mdi:play"></ha-icon></button>
+      ` : supportsPause && supportsManualControls ? html`
+        <button class="action-btn" title=${t.paused ? "Resume" : "Pause"} @click=${() => t.paused ? this._handleResume(t) : this._handlePause(t)}>
+          <ha-icon icon=${t.paused ? "mdi:play" : "mdi:pause"}></ha-icon>
+        </button>
+      ` : ""}
+      ${supportsManualControls && !isIdle ? html`<button class="action-btn" title=${this._localize("cancel")} @click=${() => this._handleCancel(t)}><ha-icon icon="mdi:close"></ha-icon></button>` : ""}
+    `;
+    return html`
+      <li class="${classes}${ended ? this._ringAnimationClass() : ""}" style="--tcolor:${color}; ${ended ? "" : rowStyle}"
+        @pointerdown=${ended ? null : acts.down} @pointerup=${ended ? null : acts.up} @pointercancel=${ended ? null : acts.cancel}>
+        <div class="fd-row ${splitButtons ? "fd-wide" : ""}">
+          <div class="fd-main">
+            <div class="fd-head">
+              <ha-icon class="fd-icon" .icon=${icon}></ha-icon>
+              <span class="fd-title">${t.label}</span>
+              ${meta ? html`<span class="fd-meta">- ${meta}</span>` : ""}
+            </div>
+            <div class="fd-dial">
+              ${this._renderFlipClock(t, ms, now)}
+              ${!ended && !isIdle && !t.count_up ? html`<div class="fd-progress" aria-hidden="true"><span style="width:${progress}%"></span></div>` : ""}
+            </div>
+          </div>
+          <div class="fd-actions" @click=${(e) => e.stopPropagation()}>
+            ${splitButtons ? html`<div class="fd-custom" style="--fd-rows:${customRows}">${custom}</div><div class="fd-builtin">${actions}</div>` : actions}
+          </div>
+        </div>
+      </li>
+    `;
+  }
+
   _ringAnimationClass() {
     const value = String(this._config?.ring_animation || "none").toLowerCase();
     return ["pulse", "swing", "shake", "hop"].includes(value) ? ` ring-${value}` : "";
@@ -7071,9 +7236,9 @@ const layout = this._config.layout;
         ${this._renderCustomTimerPicker("vertical")}
       </div>
     `;
-    const renderFn = activeTimersLayout === "vertical"
-      ? this._renderItemVertical.bind(this)
-      : this._renderItem.bind(this);
+    const renderFn = style === "flipdown"
+      ? this._renderItemFlip.bind(this)
+      : (activeTimersLayout === "vertical" ? this._renderItemVertical.bind(this) : this._renderItem.bind(this));
     this._renderedTimerCount = timers.length;
     const maxRows = parseInt(this._config.max_rows, 10);
     const truncated = Number.isFinite(maxRows) && maxRows > 0 && timers.length > maxRows;
@@ -7101,7 +7266,8 @@ const layout = this._config.layout;
     this._moreInTitle = moreWhere === "title" ? moreBadge : null;
     const moreBelow = moreWhere === "below" ? html`<div class="more-below">${moreBadge}</div>` : "";
     const headTitle = html`<div class="head-title"><h4>${this._localize("active_timers")}</h4>${moreWhere === "header" ? moreBadge : ""}</div>`;
-    const useGrid = (activeTimersLayout === "vertical") || (style === "circle_vertical");
+    // Flip digits need the full width, so flipdown is always one per row.
+    const useGrid = style !== "flipdown" && ((activeTimersLayout === "vertical") || (style === "circle_vertical"));
     const cols = (useGrid && shownTimers.length > 1) ? 2 : 1;
     const listClass = useGrid ? `list vgrid cols-${cols}` : "list";
     const activeCard = style.startsWith("fill_") ? html`
@@ -7289,6 +7455,58 @@ const layout = this._config.layout;
       .action-device { display: flex; flex-direction: column; gap: 8px; width: 90%; }
       .action-device .text-input { width: 100%; box-sizing: border-box; }
       .selected-entity { display: inline-flex; align-items: center; gap: 6px; }
+      /* Flipdown: two Sections rows (2 x 56px + 8px gap) per timer. */
+      .item.flip { min-height: 120px; padding: 8px 0; display: flex; align-items: center; container: stc / inline-size; }
+      .fd-row { width: 100%; display: grid; align-items: center; column-gap: 4px;
+        grid-template-columns: minmax(var(--fd-side, 40px), 1fr) minmax(0, auto) minmax(var(--fd-side, 40px), 1fr); }
+      .item.flip.ended .fd-row { --fd-side: 84px; }
+      .fd-main { grid-column: 2; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .fd-head { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
+      .fd-icon { --mdc-icon-size: 18px; color: var(--tcolor, var(--primary-color)); flex: 0 0 auto; }
+      .fd-title { font-size: 14px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 2ch; }
+      .fd-meta { font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; min-width: 0; }
+      .fd-actions { grid-column: 3; justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .fd-actions .action-btn { display: inline-flex; }
+      .fd-row.fd-wide .fd-actions { flex-direction: row; gap: 4px; }
+      .fd-custom { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--fd-rows, 3), auto); align-items: center; justify-items: center; gap: 2px 4px; }
+      .fd-builtin { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .item.flip.ended .fd-actions { display: flex; flex-direction: column; gap: 6px; }
+      /* Two or more button columns: the digits center in the room left over. */
+      .fd-row.fd-wide { grid-template-columns: minmax(0, 1fr) auto; }
+      .fd-row.fd-wide .fd-main { grid-column: 1; }
+      .fd-row.fd-wide .fd-actions { grid-column: 2; }
+      .fd-clock { display: flex; align-items: flex-start; gap: 6px;
+        --fd-w: 26px; --fd-h: 38px; --fd-font: 28px; --fd-radius: 7px;
+        --fd-tile: color-mix(in srgb, var(--primary-text-color) 8%, var(--ha-card-background, var(--card-background-color, #fff)));
+        --fd-ink: var(--primary-text-color); }
+      .fd-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .fd-digits { display: flex; gap: 3px; }
+      .fd-unit { font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); }
+      .fd-sep { align-self: flex-start; height: var(--fd-h); display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 4px; }
+      .fd-sep::before, .fd-sep::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--tcolor, var(--primary-color)); opacity: .75; }
+      .fd-digit { position: relative; width: var(--fd-w); height: var(--fd-h); perspective: 220px;
+        font-size: var(--fd-font); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fd-ink); }
+      .fd-half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--fd-tile); backface-visibility: hidden; }
+      .fd-half > span { display: block; height: var(--fd-h); line-height: var(--fd-h); text-align: center; }
+      .fd-top { top: 0; border-radius: var(--fd-radius) var(--fd-radius) 0 0; }
+      .fd-bottom { bottom: 0; border-radius: 0 0 var(--fd-radius) var(--fd-radius); }
+      .fd-bottom > span { transform: translateY(-50%); }
+      /* The hinge: a thin line in the card's color across the middle. */
+      .fd-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+        background: var(--ha-card-background, var(--card-background-color, #fff)); opacity: .9; }
+      .fd-bottom { box-shadow: 0 1px 2px color-mix(in srgb, #000 12%, transparent); }
+      .fd-leaf-top { z-index: 2; transform-origin: 50% 100%; animation: fd-fold-top ${FLIP_MS / 2}ms ease-in forwards; }
+      .fd-leaf-bottom { z-index: 2; transform-origin: 50% 0; transform: rotateX(90deg); animation: fd-fold-bottom ${FLIP_MS / 2}ms ease-out ${FLIP_MS / 2}ms forwards; }
+      @keyframes fd-fold-top { from { transform: rotateX(0deg); } to { transform: rotateX(-90deg); } }
+      @keyframes fd-fold-bottom { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+      @media (prefers-reduced-motion: reduce) { .fd-leaf-top, .fd-leaf-bottom { display: none; } }
+      .item.flip.paused .fd-digit { opacity: .55; }
+      .item.flip.ended .fd-clock { --fd-tile: color-mix(in srgb, var(--tcolor, var(--primary-color)) 22%, var(--ha-card-background, var(--card-background-color, #fff))); }
+      .fd-dial { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+      .fd-progress { width: 100%; height: 3px; border-radius: 3px; overflow: hidden;
+        background: color-mix(in srgb, var(--tcolor, var(--primary-color)) 18%, transparent); }
+      .fd-progress > span { display: block; height: 100%; border-radius: 3px; background: var(--tcolor, var(--primary-color)); transition: width .25s linear; }
+      @container stc (max-width: 300px) { .fd-clock { --fd-w: 21px; --fd-h: 31px; --fd-font: 22px; --fd-radius: 6px; gap: 4px; } }
       .item { box-sizing: border-box; position: relative; border-radius: var(--ha-card-border-radius, 12px); overflow: hidden; padding: 8px 0; min-height: 56px; background: var(--stc-item-background, transparent); }
       .item .info { display: flex; flex-direction: column; justify-content: center; height: 36px; flex: 1; overflow: hidden; }
       .item .title { font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
@@ -8529,6 +8747,7 @@ _pinnedTimerValueChanged(ev, index) {
         { value: "bar_horizontal", label: "Progress bar (horizontal)" },
         { value: "circle_vertical", label: "Circle (vertical)" },
         { value: "circle_horizontal", label: "Circle (horizontal)" },
+        { value: "flipdown", label: "Flipdown" },
       ],
       progress_mode: [
         { value: "drain", label: "Drain" },
@@ -8639,6 +8858,7 @@ _pinnedTimerValueChanged(ev, index) {
         <mwc-list-item value="bar_horizontal">Progress bar (horizontal)</mwc-list-item>
         <mwc-list-item value="circle_vertical">Circle (vertical)</mwc-list-item>
         <mwc-list-item value="circle_horizontal">Circle (horizontal)</mwc-list-item>
+        <mwc-list-item value="flipdown">Flipdown</mwc-list-item>
       </ha-select>
     `;
 

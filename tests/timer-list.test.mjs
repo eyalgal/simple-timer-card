@@ -167,6 +167,31 @@ test("dismiss hides the timer and removes it from the list without an error toas
   assert.deepEqual(calls, [["timer_list", "remove_timer", { entity_id: LIST, timer_id: "t1" }, undefined, false]]);
 });
 
+test("dismiss and snooze stop a satellite that is still ringing, the card's own clean-up does not", async () => {
+  const RING = "switch.kitchen_voice_timer_ringing";
+  const { card, calls, send } = await subscribed({ states: {
+    [RING]: { state: "on", attributes: { friendly_name: "Kitchen Voice Timer ringing" } },
+    "switch.kitchen_voice_mute": { state: "on", attributes: { friendly_name: "Kitchen Voice Mute" } },
+  } });
+  card.hass.entities = {
+    [LIST]: { device_id: "vpe" }, [RING]: { device_id: "vpe" }, "switch.kitchen_voice_mute": { device_id: "vpe" },
+  };
+  const ended = () => ({ status: "finished", remaining: 0, ended_at: new Date().toISOString() });
+  send({ type: "change", event_type: "finished", timer: item({ timer_id: "t1", ...ended() }) });
+  card._handleDismiss(card._timers[0]);
+  send({ type: "change", event_type: "finished", timer: item({ timer_id: "t2", ...ended() }) });
+  card._handleSnooze(card._timers[0]);
+  send({ type: "change", event_type: "finished", timer: item({ timer_id: "t3", ...ended() }) });
+  card._handleDismiss({ ...card._timers[0], _isBeingRemoved: true });
+  assert.deepEqual(calls.filter(([domain]) => domain === "switch"),
+    [["switch", "turn_off", { entity_id: RING }], ["switch", "turn_off", { entity_id: RING }]]);
+
+  card.hass.states[RING] = { state: "off", attributes: { friendly_name: "Kitchen Voice Timer ringing" } };
+  send({ type: "change", event_type: "finished", timer: item({ timer_id: "t4", ...ended() }) });
+  card._handleDismiss(card._timers[0]);
+  assert.equal(calls.filter(([domain]) => domain === "switch").length, 2, "nothing to stop when it is not ringing");
+});
+
 test("read-only lists render without controls and still allow a card-only dismiss", async () => {
   const { card, calls, send } = await subscribed({ features: 0 });
   send({ type: "change", event_type: "finished", timer: item({ status: "finished", remaining: 0, ended_at: new Date().toISOString() }) });

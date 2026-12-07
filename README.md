@@ -55,7 +55,8 @@ helpers, MQTT, or timers the card creates itself.
 * **Three ways to set a timer**: +/- buttons, a keypad, or the time it should end
 * **Auto-discovery**: voice, Alexa and Google Home timers without listing
   every device
-* **Styles**: bars, fills and circles, with drain, fill or milestone progress
+* **Styles**: bars, fills, circles and flip-clock digits, with drain, fill or
+  milestone progress
 * **Simple editor**: the essentials up front, everything else under
   **Advanced**
 * **Theme aware and multilingual**: English, German, Spanish, Danish, Italian,
