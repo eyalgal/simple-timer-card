@@ -490,3 +490,12 @@ test("a new card uses the integration as storage only when it is installed", () 
   assert.deepEqual(Card.getStubConfig({ states: {} }), { type: "custom:simple-timer-card" });
   assert.deepEqual(Card.getStubConfig(), { type: "custom:simple-timer-card" });
 });
+
+test("an unnamed companion timer gets the card's usual name, not the list's", async () => {
+  const { card, subs } = makeCard({ storage: "integration" });
+  card._updateTimers();
+  await flush();
+  subs[0].callback({ type: "timers", timers: [item({ created_duration: 7200, total_duration: 7200, remaining: 7000 })] });
+  card._updateTimers();
+  assert.equal(card._timers[0].label, "2h Timer");
+});

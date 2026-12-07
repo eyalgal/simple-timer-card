@@ -2425,7 +2425,9 @@ class SimpleTimerCard extends i$3 {
     const sub = this._timerLists.get(entityId);
     if (!sub || !sub.timers.size) return [];
     const supports = this._timerListFeatures(entityState);
-    const baseName = this._timerListBaseName(entityState, entityConf);
+    // The companion is not a device, so its unnamed timers get the card's usual
+    // name ("2h Timer"), not "Simple Timer Card - 2h".
+    const baseName = this._isCompanionList(entityId) && !entityConf?.name ? "" : this._timerListBaseName(entityState, entityConf);
     const finishedWindowMs = this._timerListFinishedWindowMs(entityConf);
     const now = Date.now();
     const out = [];
