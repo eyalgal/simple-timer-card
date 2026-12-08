@@ -24,6 +24,13 @@ Simple mode shows four sections:
 Appearance includes the display and ordering controls in both editor modes.
 Progress milestone options appear when the progress mode is set to Milestones.
 
+When no timer is running, the preview next to the editor shows two sample
+timers, one running with an action and one ringing, so you can see how a style
+looks while you pick it. Turn on **Preview with sample timers** under **Style**
+to see them even while timers run. The samples only appear in the editor
+preview, never on a dashboard, and their buttons do nothing. Like
+Simple/Advanced, the switch is remembered in this browser, not saved to the card.
+
 Turn on **Advanced** for icons and colors, expiry behavior,
 pinned timers, audio, push notifications, legacy Voice PE control details, and custom actions.
 Per-entity overrides and timer-name suggestions also live in Advanced. Button
@@ -121,7 +128,7 @@ dark mode, and the timer's color marks its icon and the separators. A paused
 timer dims its digits. With reduced motion turned on in your device settings,
 the digits change without flipping.
 
-<img width="1000" alt="The flipdown options: vertical with unit labels, a progress line or the status below the digits, and horizontal with or without the background fill and with the buttons before or after the digits" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/release-v3.2-flipdown-options.png" />
+<img width="1000" alt="The flipdown options: vertical with unit labels, a progress line or the status below the digits, and horizontal with or without the background fill and with the buttons before or after the digits" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/release-v3.2-flipdown-options.webp" />
 
 **`style: flipdown_vertical`** takes two rows per timer in a Sections dashboard: the
 timer's name and status above (*Heater - then Turn off Space heater*,

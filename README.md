@@ -5,7 +5,7 @@
 [![Community Forum](https://img.shields.io/badge/Community-Forum-5294E2.svg)](https://community.home-assistant.io/t/simple-timer-card-a-clean-way-to-track-timers-in-home-assistant/928813)
 [![Buy Me A Coffee](https://img.shields.io/badge/buy_me_a-coffee-yellow)](https://www.buymeacoffee.com/eyalgal)
 
-<img width="1000" alt="hero image" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/readme-hero.png" />
+<img width="1000" alt="hero image" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/readme-hero.webp" />
 
 
 A **clean timer card for Home Assistant** that shows every timer you have in
@@ -46,7 +46,7 @@ helpers, MQTT, or timers the card creates itself.
   rows per timer, and horizontal, in one row. Add unit labels, a progress line
   or a background fill if you like. See [Flipdown](CONFIGURATION.md#flipdown).
 
-  <img width="1000" alt="Timers in the flipdown style, in light and dark: an Alexa timer on the Kitchen Echo, and a Heater timer that will turn off the space heater when it ends" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/release-v3.2-flipdown.png" />
+  <img width="1000" alt="Timers in the flipdown style, in light and dark: an Alexa timer on the Kitchen Echo, and a Heater timer that will turn off the space heater when it ends" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/release-v3.2-flipdown.webp" />
 
 ---
 

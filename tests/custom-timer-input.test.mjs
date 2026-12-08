@@ -192,7 +192,8 @@ test("an end time starts a timer that ends at that time and shows it", async () 
   await open(card);
   const target = Math.round((Date.now() + 2 * 3600000) / 60000) * 60000;
   await setEndTime(card, picker(card), localParts(target));
-  assert.match(picker(card).querySelector(".end-time-preview").textContent, / · in 2h$/m);
+  // An end time is a whole minute, so "in" is within a minute of 2h.
+  assert.match(picker(card).querySelector(".end-time-preview").textContent, / · in (1h 59m|2h|2h 1m)$/m);
   await click(card, picker(card).querySelector(".btn-primary"));
   const [stored] = card._loadTimersFromStorage_local();
   assert.equal(stored.end_time, true);
@@ -205,8 +206,10 @@ test("an end time starts a timer that ends at that time and shows it", async () 
   card._handlePause(timer);
   const paused = card._loadTimersFromStorage_local()[0];
   card._saveTimersToStorage_local([{ ...paused, remaining_ms: 3 * 3600000 }]);
+  const before = `Until ${card._formatEndClock(Date.now() + 3 * 3600000)}`;
   card._updateTimers();
-  assert.equal(card._timers[0].name, `Until ${card._formatEndClock(Date.now() + 3 * 3600000)}`, "a paused timer's title follows its end");
+  const after = `Until ${card._formatEndClock(Date.now() + 3 * 3600000)}`;
+  assert.ok([before, after].includes(card._timers[0].name), "a paused timer's title follows its end");
 });
 
 test("a named end time timer keeps its name and shows when it ends", async () => {

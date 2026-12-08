@@ -210,8 +210,10 @@ test("template rows subscribe to render_template and become read-only timers", a
   await flush();
   const sub = connection.subs.find((s) => s.message.type === "render_template");
   assert.deepEqual(sub.message, { type: "render_template", template, report_errors: true });
+  const now = Date.now();
   sub.callback({ result: JSON.stringify([
-    { name: "Printer", start: iso(-600000), end: iso(3000000) },
+    // One clock reading, so the duration is exact.
+    { name: "Printer", start: new Date(now - 600000).toISOString(), end: new Date(now + 3000000).toISOString() },
     { name: "Old", end: iso(-3600000) },
     { name: "Since", since: iso(-60000) },
     "junk",
@@ -339,4 +341,87 @@ test("flipdown separates days from hours with a space, not a colon", async () =>
   const seps = [...card.shadowRoot.querySelectorAll(".fd-sep")].map((el) => el.classList.contains("fd-sep-day"));
   assert.deepEqual(seps, [true, false]);
   card.remove();
+});
+
+test("a picker left open in the timer list does not come back after the card was empty", async () => {
+  const timers = { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta" })] };
+  const { card } = await withTimers({ entities: [KITCHEN] }, timers);
+  document.body.appendChild(card);
+  await card.updateComplete;
+  card._toggleActivePicker("bar");
+  await card.updateComplete;
+  const running = card._timers;
+  card._timers = [];
+  card.requestUpdate();
+  await card.updateComplete;
+  card._timers = running;
+  card.requestUpdate();
+  await card.updateComplete;
+  assert.equal(card._ui.activeBarOpen, false);
+  assert.equal(card.shadowRoot.querySelector('[data-duration-picker="bar"]').getAttribute("aria-hidden"), "true");
+  card.remove();
+});
+
+test("the card picker and editor preview show sample timers, never a dashboard", async () => {
+  const states = { "light.kitchen": { state: "on", attributes: { friendly_name: "Kitchen light" } } };
+  const dialog = document.createElement("hui-dialog-edit-card");
+  document.body.appendChild(dialog);
+  const { card, calls } = makeCard({ style: "flipdown_vertical" }, { states });
+  dialog.appendChild(card);
+  await card.updateComplete;
+  const rows = [...card.shadowRoot.querySelectorAll("li.item")];
+  assert.equal(rows.length, 2, "a running and a ringing sample");
+  assert.ok(rows.some((li) => li.classList.contains("ended")));
+  assert.match(card.shadowRoot.textContent, /then Turn off Kitchen light/);
+  assert.ok(card.shadowRoot.querySelector("ul.list").hasAttribute("inert"), "sample buttons do nothing");
+  assert.ok(card.shadowRoot.querySelector(".sample-note"));
+  assert.equal(card._timers.length, 0, "samples are never real timers");
+  assert.equal(calls.length, 0);
+  card.remove();
+
+  const picker = document.createElement("hui-card-picker");
+  document.body.appendChild(picker);
+  const { card: picked } = await withTimers({ entities: [KITCHEN] }, { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta" })] });
+  picker.appendChild(picked);
+  await picked.updateComplete;
+  const [alexa, heater] = picked.shadowRoot.querySelectorAll(".picker-preview > simple-timer-card");
+  await alexa.updateComplete;
+  await heater.updateComplete;
+  const ringing = alexa.shadowRoot.querySelector("li.item");
+  assert.ok(ringing.classList.contains("ring-shake"), "a ringing Alexa timer that shakes");
+  assert.match(ringing.textContent, /Kitchen Echo/);
+  assert.ok(ringing.querySelector("ha-svg-icon"), "with the Alexa logo");
+  assert.ok(heater.shadowRoot.querySelector(".fd-unit") && heater.shadowRoot.querySelector(".fd-progress"));
+  assert.match(heater.shadowRoot.querySelector(".fd-sub").textContent, /then Turn off Space heater/);
+  assert.equal(picked.shadowRoot.querySelector(".sample-note"), null);
+  picker.remove();
+
+  const { card: onDashboard } = makeCard({ style: "flipdown_vertical" }, { states });
+  onDashboard.preview = true;
+  document.body.appendChild(onDashboard);
+  await onDashboard.updateComplete;
+  assert.equal(onDashboard.shadowRoot.querySelector(".sample-note"), null, "not in dashboard edit mode");
+  onDashboard.remove();
+  dialog.remove();
+});
+
+test("the editor preview shows real timers, or samples with the editor switch on", async () => {
+  const dialog = document.createElement("hui-dialog-edit-card");
+  document.body.appendChild(dialog);
+  const { card } = await withTimers({ entities: [KITCHEN], style: "flipdown_vertical" }, { [KITCHEN]: [listItem({ timer_id: "a", name: "Pasta" })] });
+  dialog.appendChild(card);
+  await card.updateComplete;
+  assert.equal(card.shadowRoot.querySelector(".sample-note"), null);
+  assert.match(card.shadowRoot.querySelector(".fd-title").textContent, /Pasta/);
+
+  const editor = document.createElement("simple-timer-card-editor");
+  editor._setPreviewSamples(true);
+  await card.updateComplete;
+  assert.ok(card.shadowRoot.querySelector(".sample-note"));
+  assert.equal(card.shadowRoot.querySelectorAll("li.item").length, 2);
+  editor._setPreviewSamples(false);
+  await card.updateComplete;
+  assert.equal(card.shadowRoot.querySelector(".sample-note"), null);
+  card.remove();
+  dialog.remove();
 });
