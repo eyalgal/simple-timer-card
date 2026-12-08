@@ -24,6 +24,13 @@ Simple mode shows four sections:
 Appearance includes the display and ordering controls in both editor modes.
 Progress milestone options appear when the progress mode is set to Milestones.
 
+When no timer is running, the preview next to the editor shows two sample
+timers, one running with an action and one ringing, so you can see how a style
+looks while you pick it. Turn on **Preview with sample timers** under **Style**
+to see them even while timers run. The samples only appear in the editor
+preview, never on a dashboard, and their buttons do nothing. Like
+Simple/Advanced, the switch is remembered in this browser, not saved to the card.
+
 Turn on **Advanced** for icons and colors, expiry behavior,
 pinned timers, audio, push notifications, legacy Voice PE control details, and custom actions.
 Per-entity overrides and timer-name suggestions also live in Advanced. Button
@@ -103,7 +110,7 @@ show_active_header: true
 | `type`               | string  | **required**     | `custom:simple-timer-card`                                                                   |
 | `title`              | string  | `null`           | Optional card title                                                                          |
 | `layout`             | string  | `horizontal`     | Card layout when no timers are running: `horizontal` or `vertical`                           |
-| `style`              | string  | `bar_horizontal` | Active timer style: `bar_horizontal`, `bar_vertical`, `fill_horizontal`, `fill_vertical`, `circle_vertical`, `circle_horizontal` |
+| `style`              | string  | `bar_horizontal` | Active timer style: `bar_horizontal`, `bar_vertical`, `fill_horizontal`, `fill_vertical`, `circle_vertical`, `circle_horizontal`, `flipdown_vertical` (big flip-clock digits, two rows per timer) or `flipdown_horizontal` (flip-clock digits in one row). See [Flipdown](#flipdown). |
 | `progress_mode`      | string  | `drain`          | How the progress indicator fills: `drain`, `fill`, or `milestones` (bar styles only)         |
 | `language`           | string  | auto             | UI language. Defaults to your Home Assistant language. See [Language support](#-language-support). |
 | `show_active_header` | boolean | `true`           | Show the "Active Timers" heading above running timers                                        |
@@ -111,6 +118,51 @@ show_active_header: true
 | `max_rows`           | number  | all              | Show this many timers. A small **+N ⌄** chip shows the rest. It sits next to *Active Timers* or the card title, so it adds no height; a card with neither shows it below the rows. |
 | `group_by`           | string  | `none`           | Group timers under headers: `device`, `area`, `source`, or `none`. Headers appear only with two or more groups. |
 | `device_label`       | string  | `auto`           | Add the device or area to the status line of voice timers: `auto` (when the card shows two or more satellites, and not grouped by device or area), `device`, `area`, or `none` |
+
+### Flipdown
+
+Two flip-clock styles show each timer's time as flip digits. A digit flips when
+it changes. They show minutes and seconds, add hours from an hour, and show
+days, hours and minutes from a day, with a space after the days (*2 05:30*). The digits follow your theme in light and
+dark mode, and the timer's color marks its icon and the separators. A paused
+timer dims its digits. With reduced motion turned on in your device settings,
+the digits change without flipping.
+
+<img width="1000" alt="The flipdown options: vertical with unit labels, a progress line or the status below the digits, and horizontal with or without the background fill and with the buttons before or after the digits" src="https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/assets/release-v3.2-flipdown-options.webp" />
+
+**`style: flipdown_vertical`** takes two rows per timer in a Sections dashboard: the
+timer's name and status above (*Heater - then Turn off Space heater*,
+*Laundry - Paused*), big centered digits, and the controls at the end of the
+row (the right side, or the left in right-to-left languages). A finished timer
+tints its digits in its color. By default the digits are as big as the two rows
+allow; each option below takes some room, and the digits shrink to make it.
+
+| Name                 | Type    | Default | Description |
+| -------------------- | ------- | ------- | ----------- |
+| `flipdown_units`     | boolean | `false` | Show unit labels (D, H, M, S) below the digits |
+| `flipdown_progress`  | boolean | `false` | Show a thin progress line below the digits |
+| `flipdown_subtitle`  | string  | `title` | Where the status goes: `title` (after the name) or `below` (below the digits, or below the unit labels when they show) |
+
+The progress line follows `progress_mode` (`drain` or `fill`).
+
+**`style: flipdown_horizontal`** fits each timer in one row, like the fill
+styles: icon, name and status, small flip digits, and the buttons. It never
+shows unit labels. On a narrow card the icon is hidden to leave room for the
+digits.
+
+| Name               | Type    | Default        | Description |
+| ------------------ | ------- | -------------- | ----------- |
+| `flipdown_fill`    | boolean | `false`        | Fill the row with the timer's color, following `progress_mode` (`drain` or `fill`) |
+| `flipdown_buttons` | string  | `after_digits` | `after_digits` puts the buttons at the end of the row; `before_digits` puts them between the name and the digits, so the digits sit at the end |
+
+In the editor, these options show under **Style** when you pick a flipdown style.
+
+```yaml
+type: custom:simple-timer-card
+style: flipdown_vertical
+flipdown_units: true
+flipdown_subtitle: below
+```
 
 ---
 
@@ -638,7 +690,10 @@ not receive the `/finished` event.
 
 Buttons sit before the start / pause control in the bar, fill and
 `circle_horizontal` styles, following the page direction. In `circle_vertical`
-they appear in the corner opposite the cancel X.
+they appear in the corner opposite the cancel X. In `flipdown_vertical` they stack beside
+the digits, up to three per column, with start / pause and cancel at the edge,
+so a timer stays two rows tall. In `flipdown_horizontal` they sit with start /
+pause and cancel, after the digits or before them (`flipdown_buttons`).
 
 > A pinned timer's buttons appear once it is started (its default `show_when` is running + paused, so the idle tile in the tray shows only the start control). The buttons carry over to the live timer it creates.
 
@@ -918,10 +973,10 @@ This requires a Home Assistant version in which your satellite has a timer list.
 Look for a *Timers* entity on the device page. Until then, use the
 [legacy Voice PE setup](#-voice-pe-integration).
 
-> **Coming soon.** Home Assistant is adding timer lists to voice satellites
-> ([follow the progress](https://github.com/home-assistant/core/pulls?q=is%3Apr+label%3A%22integration%3A+timer_list%22+%22Add+timer+lists+to%22+in%3Atitle)).
-> Voice PE and other ESPHome satellites are expected in Home Assistant 2026.12;
-> Wyoming, VoIP and phones are still in review. The card is ready and picks
+> **Which satellites have timer lists.** Voice PE and other ESPHome satellites
+> from Home Assistant 2026.12. Wyoming satellites are expected in 2027.1, and
+> VoIP devices and phones are still in review
+> ([follow the progress](https://github.com/home-assistant/core/pulls?q=is%3Apr+label%3A%22integration%3A+timer_list%22+%22Add+timer+lists+to%22+in%3Atitle)). The card picks
 > them up as soon as they appear.
 
 > **Known issue: Dismiss doesn't stop a ringing Voice PE.** Dismissing a
@@ -930,7 +985,9 @@ Look for a *Timers* entity on the device page. Until then, use the
 > also stops on its own after 15 minutes). The stock firmware has no way for
 > Home Assistant to stop the ringing yet. A Voice PE firmware update
 > ([esphome/home-assistant-voice-pe#677](https://github.com/esphome/home-assistant-voice-pe/pull/677))
-> adds a *Timer ringing* switch that makes this possible.
+> adds a *Timer ringing* switch. Once your Voice PE has it, **Dismiss** and
+> **Snooze** on the card turn it off, so the ringing stops. The card's own
+> clean-up after `expire_keep_for` leaves a ringing device alone.
 
 ```yaml
 type: custom:simple-timer-card

@@ -5,7 +5,7 @@
  *
  * Author: eyalgal
  * License: MIT
- * Version: 3.1.0
+ * Version: 3.2.0
  * For more information, visit: https://github.com/eyalgal/simple-timer-card
  */
 
@@ -13,15 +13,22 @@ import { html, LitElement, css } from "lit";
 import { html as shtml, literal } from "lit/static-html.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
+import { keyed } from "lit/directives/keyed.js";
 import { MAX_TIMER_SECONDS, TIMER_INPUTS, normalizeTimerInput, durationDigitFields, durationDigitsToSeconds, secondsToDurationDigits, editDurationDigits } from "./duration-input.js";
 
-const cardVersion="3.1.0";
+const cardVersion="3.2.0";
 
 const DAY_IN_MS = 86400000;
 const YEAR_IN_MS = 365 * DAY_IN_MS;
 const HOUR_IN_SECONDS = 3600;
 const MINUTE_IN_SECONDS = 60;
 const EDITOR_MODE_STORAGE_KEY = "simple-timer-card-editor-mode";
+// The editor's "Preview with sample timers" switch. Kept in the browser, not in
+// the card config, so it is never saved to a dashboard.
+const PREVIEW_SAMPLES_KEY = "simple-timer-card-preview-samples";
+const PREVIEW_SAMPLES_EVENT = "simple-timer-card-preview-samples";
+// The Alexa ring (from Custom Brand Icons), for the card picker's sample.
+const ALEXA_ICON_PATH = "M 12.113,2 A 10,10 0 0 0 10.78,21.919 V 19.9 A 1.33,1.33 0 0 0 9.88,18.639 7,7 0 1 1 19.113,12 v 0.32 c 0,0.081 -0.008,0.161 -0.014,0.241 0,0.024 0,0.05 -0.007,0.076 a 1.575,1.575 0 0 1 -0.017,0.167 c -0.006,0.056 -0.015,0.125 -0.024,0.187 l -0.012,0.085 c -0.857,5.649 -8.21,8.823 -8.251,8.84 a 10.11,10.11 0 0 0 1.325,0.084 10,10 0 0 0 0,-20 z";
 
 // A tick gap this large means the page was frozen (device asleep or app
 // backgrounded), so any hass state still in memory predates the freeze.
@@ -72,12 +79,15 @@ function _cleanUndefined(obj) {
   return obj;
 }
 
-const CARD_STYLES = ["fill_vertical", "fill_horizontal", "bar_vertical", "bar_horizontal", "circle_vertical", "circle_horizontal"];
+const CARD_STYLES = ["fill_vertical", "fill_horizontal", "bar_vertical", "bar_horizontal", "circle_vertical", "circle_horizontal", "flipdown_vertical", "flipdown_horizontal"];
+// How long one flipdown digit takes to fold, in ms (both halves).
+const FLIP_MS = 600;
 
 // `circle` was the only circle style before 2.9.0 and was laid out vertically.
 function _normalizeCardStyle(value) {
   const v = String(value || "").toLowerCase();
   if (v === "circle") return "circle_vertical";
+  if (v === "flipdown") return "flipdown_vertical";
   return CARD_STYLES.includes(v) ? v : "bar_horizontal";
 }
 
@@ -252,7 +262,7 @@ const TRANSLATIONS = {
     hour: "hour", hours: "hours", minute: "minute", minutes: "minutes",
     second: "second", seconds: "seconds",
     more_timers: "+{n} more", show_less: "Show less", when_done: "When done",
-    just_a_timer: "Just a timer", this_card: "This card", then_action: "then {action}", run_command: "Command",
+    just_a_timer: "Just a timer", this_card: "This card", then_action: "then {action}", run_command: "Command", sample_timers: "Sample timers, only in the editor preview", kitchen_echo: "Kitchen Echo", heater: "Heater", space_heater: "Space heater",
     put_on_speaker: "Put on a speaker", choose_speaker: "Choose a speaker", announce_title: "Announce on a speaker", announce_desc: "Say something on any speaker when it ends", announce_on: "Announce on {speaker}", announce_message: "What to say (optional)", announce_plain: "Your timer is done", announce_named: "{name} is done",
     search_targets: "Search speakers or rooms",
     speakers: "Speakers", phones: "Phones",
@@ -303,7 +313,7 @@ const TRANSLATIONS = {
     hour: "Stunde", hours: "Stunden", minute: "Minute", minutes: "Minuten",
     second: "Sekunde", seconds: "Sekunden",
     more_timers: "+{n} weitere", show_less: "Weniger anzeigen", when_done: "Danach",
-    just_a_timer: "Nur ein Timer", this_card: "Diese Karte", then_action: "danach {action}", run_command: "Befehl",
+    just_a_timer: "Nur ein Timer", this_card: "Diese Karte", then_action: "danach {action}", run_command: "Befehl", sample_timers: "Beispiel-Timer, nur in der Editor-Vorschau", kitchen_echo: "Küchen-Echo", heater: "Heizung", space_heater: "Heizlüfter",
     put_on_speaker: "Auf einem Lautsprecher starten", choose_speaker: "Lautsprecher wählen", announce_title: "Auf einem Lautsprecher ansagen", announce_desc: "Am Ende etwas auf einem beliebigen Lautsprecher sagen", announce_on: "Ansage auf {speaker}", announce_message: "Was gesagt werden soll (optional)", announce_plain: "Dein Timer ist abgelaufen", announce_named: "{name} ist fertig",
     search_targets: "Lautsprecher oder Räume suchen",
     speakers: "Lautsprecher", phones: "Telefone",
@@ -354,7 +364,7 @@ const TRANSLATIONS = {
     hour: "hora", hours: "horas", minute: "minuto", minutes: "minutos",
     second: "segundo", seconds: "segundos",
     more_timers: "+{n} más", show_less: "Mostrar menos", when_done: "Al terminar",
-    just_a_timer: "Solo un temporizador", this_card: "Esta tarjeta", then_action: "después {action}", run_command: "Comando",
+    just_a_timer: "Solo un temporizador", this_card: "Esta tarjeta", then_action: "después {action}", run_command: "Comando", sample_timers: "Temporizadores de ejemplo, solo en la vista previa del editor", kitchen_echo: "Echo de la cocina", heater: "Calefactor", space_heater: "Estufa",
     put_on_speaker: "Poner en un altavoz", choose_speaker: "Elige un altavoz", announce_title: "Anunciar en un altavoz", announce_desc: "Decir algo en cualquier altavoz al terminar", announce_on: "Anunciar en {speaker}", announce_message: "Qué decir (opcional)", announce_plain: "Tu temporizador ha terminado", announce_named: "{name} ha terminado",
     search_targets: "Buscar altavoces o habitaciones",
     speakers: "Altavoces", phones: "Teléfonos",
@@ -405,7 +415,7 @@ const TRANSLATIONS = {
     hour: "time", hours: "timer", minute: "minut", minutes: "minutter",
     second: "sekund", seconds: "sekunder",
     more_timers: "+{n} mere", show_less: "Vis mindre", when_done: "Når den er færdig",
-    just_a_timer: "Kun en timer", this_card: "Dette kort", then_action: "derefter {action}", run_command: "Kommando",
+    just_a_timer: "Kun en timer", this_card: "Dette kort", then_action: "derefter {action}", run_command: "Kommando", sample_timers: "Eksempeltimere, kun i editorens forhåndsvisning", kitchen_echo: "Køkken-Echo", heater: "Varmer", space_heater: "Varmeblæser",
     put_on_speaker: "Sæt på en højttaler", choose_speaker: "Vælg en højttaler", announce_title: "Annoncér på en højttaler", announce_desc: "Sig noget på en vilkårlig højttaler, når den er færdig", announce_on: "Annoncér på {speaker}", announce_message: "Hvad der skal siges (valgfrit)", announce_plain: "Din timer er færdig", announce_named: "{name} er færdig",
     search_targets: "Søg efter højttalere eller rum",
     speakers: "Højttalere", phones: "Telefoner",
@@ -456,7 +466,7 @@ const TRANSLATIONS = {
     hour: "ora", hours: "ore", minute: "minuto", minutes: "minuti",
     second: "secondo", seconds: "secondi",
     more_timers: "+{n} altri", show_less: "Mostra meno", when_done: "Al termine",
-    just_a_timer: "Solo un timer", this_card: "Questa scheda", then_action: "poi {action}", run_command: "Comando",
+    just_a_timer: "Solo un timer", this_card: "Questa scheda", then_action: "poi {action}", run_command: "Comando",    just_a_timer: "Solo un timer", this_card: "Questa scheda", then_action: "poi {action}", run_command: "Comando", sample_timers: "Timer di esempio, solo nell'anteprima dell'editor", kitchen_echo: "Echo della cucina", heater: "Riscaldamento", space_heater: "Stufetta",
     put_on_speaker: "Metti su un altoparlante", choose_speaker: "Scegli un altoparlante", announce_title: "Annuncia su un altoparlante", announce_desc: "Dì qualcosa su qualsiasi altoparlante al termine", announce_on: "Annuncia su {speaker}", announce_message: "Cosa dire (facoltativo)", announce_plain: "Il timer è terminato", announce_named: "{name} è terminato",
     search_targets: "Cerca altoparlanti o stanze",
     speakers: "Altoparlanti", phones: "Telefoni",
@@ -507,7 +517,7 @@ const TRANSLATIONS = {
     hour: "heure", hours: "heures", minute: "minute", minutes: "minutes",
     second: "seconde", seconds: "secondes",
     more_timers: "+{n} de plus", show_less: "Afficher moins", when_done: "À la fin",
-    just_a_timer: "Juste un minuteur", this_card: "Cette carte", then_action: "puis {action}", run_command: "Commande",
+    just_a_timer: "Juste un minuteur", this_card: "Cette carte", then_action: "puis {action}", run_command: "Commande",    just_a_timer: "Juste un minuteur", this_card: "Cette carte", then_action: "puis {action}", run_command: "Commande", sample_timers: "Minuteurs d'exemple, uniquement dans l'aperçu de l'éditeur", kitchen_echo: "Echo de la cuisine", heater: "Chauffage", space_heater: "Radiateur d'appoint",
     put_on_speaker: "Mettre sur une enceinte", choose_speaker: "Choisir une enceinte", announce_title: "Annoncer sur une enceinte", announce_desc: "Dire quelque chose sur n'importe quelle enceinte à la fin", announce_on: "Annoncer sur {speaker}", announce_message: "Quoi dire (facultatif)", announce_plain: "Votre minuteur est terminé", announce_named: "{name} est terminé",
     search_targets: "Rechercher des enceintes ou des pièces",
     speakers: "Enceintes", phones: "Téléphones",
@@ -558,7 +568,7 @@ const TRANSLATIONS = {
     hour: "שעה", hours: "שעות", minute: "דקה", minutes: "דקות",
     second: "שנייה", seconds: "שניות",
     more_timers: "+{n} נוספים", show_less: "הצג פחות", when_done: "בסיום",
-    just_a_timer: "טיימר בלבד", this_card: "הכרטיס הזה", then_action: "ואז {action}", run_command: "פקודה",
+    just_a_timer: "טיימר בלבד", this_card: "הכרטיס הזה", then_action: "ואז {action}", run_command: "פקודה", sample_timers: "טיימרים לדוגמה, רק בתצוגה המקדימה של העורך", kitchen_echo: "Echo במטבח", heater: "מחמם", space_heater: "תנור חימום",
     put_on_speaker: "הפעלה על רמקול", choose_speaker: "בחירת רמקול", announce_title: "הכרזה ברמקול", announce_desc: "להשמיע משהו בכל רמקול בסיום", announce_on: "הכרזה ב{speaker}", announce_message: "מה להגיד (לא חובה)", announce_plain: "הטיימר הסתיים", announce_named: "{name} הסתיים",
     search_targets: "חיפוש רמקולים או חדרים",
     speakers: "רמקולים", phones: "טלפונים",
@@ -609,7 +619,7 @@ const TRANSLATIONS = {
     hour: "godzina", hours: "godzin", minute: "minuta", minutes: "minut",
     second: "sekunda", seconds: "sekund",
     more_timers: "+{n} więcej", show_less: "Pokaż mniej", when_done: "Po zakończeniu",
-    just_a_timer: "Tylko minutnik", this_card: "Ta karta", then_action: "potem {action}", run_command: "Polecenie",
+    just_a_timer: "Tylko minutnik", this_card: "Ta karta", then_action: "potem {action}", run_command: "Polecenie", sample_timers: "Przykładowe minutniki, tylko w podglądzie edytora", kitchen_echo: "Echo w kuchni", heater: "Grzejnik", space_heater: "Termowentylator",
     put_on_speaker: "Uruchom na głośniku", choose_speaker: "Wybierz głośnik", announce_title: "Ogłoś na głośniku", announce_desc: "Powiedz coś na dowolnym głośniku po zakończeniu", announce_on: "Ogłoś na {speaker}", announce_message: "Co powiedzieć (opcjonalnie)", announce_plain: "Twój minutnik się skończył", announce_named: "{name} – koniec",
     search_targets: "Szukaj głośników lub pomieszczeń",
     speakers: "Głośniki", phones: "Telefony",
@@ -660,7 +670,7 @@ const TRANSLATIONS = {
     hour: "uur", hours: "uren", minute: "minuut", minutes: "minuten",
     second: "seconde", seconds: "seconden",
     more_timers: "+{n} meer", show_less: "Minder tonen", when_done: "Als klaar",
-    just_a_timer: "Alleen een timer", this_card: "Deze kaart", then_action: "daarna {action}", run_command: "Opdracht",
+    just_a_timer: "Alleen een timer", this_card: "Deze kaart", then_action: "daarna {action}", run_command: "Opdracht", sample_timers: "Voorbeeldtimers, alleen in het voorbeeld van de editor", kitchen_echo: "Keuken-Echo", heater: "Verwarming", space_heater: "Kachel",
     put_on_speaker: "Op een speaker zetten", choose_speaker: "Kies een speaker", announce_title: "Omroepen op een speaker", announce_desc: "Zeg iets op een speaker als hij klaar is", announce_on: "Omroepen op {speaker}", announce_message: "Wat er gezegd moet worden (optioneel)", announce_plain: "Je timer is klaar", announce_named: "{name} is klaar",
     search_targets: "Zoek speakers of ruimtes",
     speakers: "Speakers", phones: "Telefoons",
@@ -711,7 +721,7 @@ const TRANSLATIONS = {
     hour: "timme", hours: "timmar", minute: "minut", minutes: "minuter",
     second: "sekund", seconds: "sekunder",
     more_timers: "+{n} till", show_less: "Visa mindre", when_done: "När klar",
-    just_a_timer: "Bara en timer", this_card: "Det här kortet", then_action: "sedan {action}", run_command: "Kommando",
+    just_a_timer: "Bara en timer", this_card: "Det här kortet", then_action: "sedan {action}", run_command: "Kommando", sample_timers: "Exempeltimrar, bara i redigerarens förhandsvisning", kitchen_echo: "Köks-Echo", heater: "Värmare", space_heater: "Värmefläkt",
     put_on_speaker: "Lägg på en högtalare", choose_speaker: "Välj en högtalare", announce_title: "Meddela på en högtalare", announce_desc: "Säg något på valfri högtalare när den är klar", announce_on: "Meddela på {speaker}", announce_message: "Vad som ska sägas (valfritt)", announce_plain: "Din timer är klar", announce_named: "{name} är klar",
     search_targets: "Sök högtalare eller rum",
     speakers: "Högtalare", phones: "Telefoner",
@@ -1051,6 +1061,9 @@ class SimpleTimerCard extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this._inEditorDialog = this._sampleSet ? "sample" : this._findEditorDialog();
+    this._previewSamplesHandler ||= () => this.requestUpdate();
+    window.addEventListener(PREVIEW_SAMPLES_EVENT, this._previewSamplesHandler);
     this._startTimerUpdates();
     this.addEventListener("pointerdown", this._unlockAudioHandler, { capture: true, passive: true });
     this.addEventListener("touchend", this._unlockAudioHandler, { capture: true, passive: true });
@@ -1059,6 +1072,7 @@ class SimpleTimerCard extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    if (this._previewSamplesHandler) window.removeEventListener(PREVIEW_SAMPLES_EVENT, this._previewSamplesHandler);
     this._stopTimerUpdates();
     this._teardownTimerLists();
     this.removeEventListener("pointerdown", this._unlockAudioHandler, { capture: true });
@@ -1070,6 +1084,85 @@ class SimpleTimerCard extends LitElement {
     this._lastActionTime.clear();
     this._expirationTimes.clear();
     this._dismissed.clear();
+  }
+
+  // === Sample timers in the editor preview (v3.2.0) ===
+  //
+  // HA marks cards as preview both in its card editor and in dashboard edit
+  // mode, so look for the card picker or the editor dialog themselves.
+  _findEditorDialog() {
+    let node = this;
+    for (let i = 0; node && i < 100; i++) {
+      if (node.tagName === "HUI-CARD-PICKER") return "picker";
+      if (node.tagName === "HUI-DIALOG-EDIT-CARD") return "editor";
+      node = node.parentNode || node.host;
+    }
+    return null;
+  }
+
+  // The card picker always shows samples; the editor when nothing is running,
+  // or always with its switch on.
+  _sampleTimersMode() {
+    if (this._sampleSet) return "always";
+    try { return localStorage.getItem(PREVIEW_SAMPLES_KEY) === "always" ? "always" : "auto"; } catch (_) { return "auto"; }
+  }
+
+  // A running timer that turns off a real light, fan or switch when it ends,
+  // and a ringing one. They only exist while rendering, so they never ring,
+  // play audio, publish events or reach Home Assistant.
+  _sampleTimers() {
+    const now = Date.now();
+    this._sampleStart ||= now;
+    const total = 25 * 60000;
+    const elapsed = (9 * 60000 + now - this._sampleStart) % total;
+    const states = this.hass?.states || {};
+    const target = Object.keys(states).filter((id) => /^(light|fan|switch)\./.test(id) && !["unavailable", "unknown"].includes(states[id]?.state)).sort()[0];
+    const action = target ? { type: "actions", actions: [{ action: `${target.split(".")[0]}.turn_off`, target: { entity_id: [target] } }] } : null;
+    const base = {
+      kind: "active", source: "local", source_entity: "local", paused: false, idle: false, finished: false,
+      icon: this._config.default_timer_icon || "mdi:timer-outline", color: this._config.default_timer_color || "var(--primary-color)",
+      supports: { pause: true, cancel: true, snooze: true, extend: true }, _sample: true,
+    };
+    const running = { ...base, id: "sample:running", label: this._formatTimerLabel(total / 1000), duration: total, duration_ms: total,
+      remaining: total - elapsed, remaining_ms: total - elapsed, percent: (elapsed / total) * 100, state: "active", timer_action: action };
+    const ringing = { ...base, id: "sample:ringing", label: this._formatTimerLabel(300), duration: 300000, duration_ms: 300000,
+      remaining: 0, remaining_ms: 0, percent: 100, state: "expired" };
+    if (this._sampleSet === "alexa") {
+      const label = `${this._localize("kitchen_echo")} - ${this._formatDurationDisplay(600000)}`;
+      return [{ ...ringing, id: "sample:alexa", source: "alexa", source_entity: "sensor.kitchen_echo_next_timer", label, name: label,
+        icon_path: ALEXA_ICON_PATH, color: "#31c4f3", supports: { cancel: true, snooze: true } }];
+    }
+    if (this._sampleSet === "heater") {
+      const label = this._localize("heater");
+      const action = `${this._serviceLabel("climate.turn_off")} ${this._localize("space_heater")}`;
+      return [{ ...running, id: "sample:heater", label, name: label, icon: "mdi:radiator", color: "#b71c1c", timer_action: null,
+        context_label: this._localize("then_action").replace("{action}", action), context_is_action: true }];
+    }
+    const samples = [running, ringing].map((t) => ({ ...t, name: t.label }));
+    this._applyTimerContext(samples);
+    return samples;
+  }
+
+  _renderTimerIcon(t, icon) {
+    return t.icon_path ? html`<ha-svg-icon .path=${t.icon_path}></ha-svg-icon>` : html`<ha-icon .icon=${icon}></ha-icon>`;
+  }
+
+  // The card picker shows two cards: a ringing Alexa timer in the default
+  // style, and a heater timer in flipdown with every option.
+  _renderPickerPreview() {
+    if (!this._pickerCards) {
+      this._pickerCards = [
+        ["alexa", { style: "bar_horizontal", ring_animation: "shake" }],
+        ["heater", { style: "flipdown_vertical", flipdown_units: true, flipdown_progress: true, flipdown_subtitle: "below" }],
+      ].map(([set, config]) => {
+        const card = document.createElement("simple-timer-card");
+        card._sampleSet = set;
+        card.setConfig({ type: "custom:simple-timer-card", storage: "local", storage_namespace: `stc-picker-${set}`, show_active_header: false, ...config });
+        return card;
+      });
+    }
+    for (const card of this._pickerCards) card.hass = this.hass;
+    return html`<div class="picker-preview">${this._pickerCards}</div>`;
   }
 
   _startTimerUpdates() {
@@ -2328,7 +2421,9 @@ class SimpleTimerCard extends LitElement {
     const sub = this._timerLists.get(entityId);
     if (!sub || !sub.timers.size) return [];
     const supports = this._timerListFeatures(entityState);
-    const baseName = this._timerListBaseName(entityState, entityConf);
+    // The companion is not a device, so its unnamed timers get the card's usual
+    // name ("2h Timer"), not "Simple Timer Card - 2h".
+    const baseName = this._isCompanionList(entityId) && !entityConf?.name ? "" : this._timerListBaseName(entityState, entityConf);
     const finishedWindowMs = this._timerListFinishedWindowMs(entityConf);
     const now = Date.now();
     const out = [];
@@ -3921,6 +4016,9 @@ class SimpleTimerCard extends LitElement {
       }
     }
     const currentIds = new Set(this._timers.map((t) => t.id));
+    if (this._flipSlots) {
+      for (const slot of this._flipSlots.keys()) if (!currentIds.has(slot.split("|")[0])) this._flipSlots.delete(slot);
+    }
     for (const id of this._expirationTimes.keys()) {
       if (!currentIds.has(id)) this._expirationTimes.delete(id);
     }
@@ -5160,7 +5258,9 @@ class SimpleTimerCard extends LitElement {
     this._stopAudioForTimer(timer.id);
     if (timer.source === "timer_list") {
       // Hide right away; removing it from Home Assistant clears it on every
-      // dashboard. A satellite that is still ringing has to be stopped there.
+      // dashboard. The card's own clean-up after expire_keep_for leaves a
+      // ringing satellite alone; someone tapping Dismiss stops it.
+      if (!timer._isBeingRemoved) this._stopSatelliteRinging(timer);
       this._dismissed.add(`${timer.source_entity}:${timer.id}`);
       if (timer.supports?.remove) this._callTimerListService(timer, "remove_timer", {}, { notifyOnError: false });
       this.requestUpdate();
@@ -5184,6 +5284,22 @@ class SimpleTimerCard extends LitElement {
     }
   }
 
+  // Removing a finished timer from a satellite's timer list does not stop the
+  // device ringing. Voice PE firmware with esphome/home-assistant-voice-pe#677
+  // has a "Timer ringing" switch on the same device that does.
+  _stopSatelliteRinging(timer) {
+    if (!this.hass || this._isCompanionList(timer.source_entity)) return;
+    const deviceId = this.hass.entities?.[timer.source_entity]?.device_id;
+    if (!deviceId) return;
+    for (const [entityId, entry] of Object.entries(this.hass.entities || {})) {
+      if (entry?.device_id !== deviceId || !entityId.startsWith("switch.")) continue;
+      const st = this.hass.states?.[entityId];
+      const name = String(st?.attributes?.friendly_name || "").toLowerCase();
+      if (!entityId.endsWith("_timer_ringing") && !name.endsWith("timer ringing")) continue;
+      if (st?.state === "on") this.hass.callService("switch", "turn_off", { entity_id: entityId });
+    }
+  }
+
   _handleSnooze(timer) {
     if (this._isActionThrottled("snooze", timer.id)) return;
     this._ringingTimers.delete(timer.id);
@@ -5198,6 +5314,7 @@ class SimpleTimerCard extends LitElement {
     const newEndTime = Date.now() + newDurationMs;
     if (timer.source === "timer_list") {
       if (!timer.supports?.snooze) return this._timerListUnsupported();
+      this._stopSatelliteRinging(timer);
       if (timer.supports.restart_service) {
         this._callTimerListService(timer, "restart_timer", { duration: this._formatDurationForService(Math.round(newDurationMs / 1000)) });
       } else {
@@ -6185,7 +6302,7 @@ class SimpleTimerCard extends LitElement {
         <li class="${finishedClasses}${this._ringAnimationClass()}" style="--tcolor:${color}">
           ${isFillStyle ? html`<div class="progress-fill" style="width:100%"></div>` : ""}
           <div class="${isFillStyle ? "card-content" : "row"}">
-            <div class="icon-wrap"><ha-icon .icon=${icon}></ha-icon></div>
+            <div class="icon-wrap">${this._renderTimerIcon(t, icon)}</div>
             <div class="info">
               <div class="title">${t.label}</div>
               <div class="status up">${timeStr}</div>
@@ -6216,7 +6333,7 @@ class SimpleTimerCard extends LitElement {
         <li class="${baseClasses}" style="--tcolor:${color}; ${rowStyle}" @pointerdown=${acts.down} @pointerup=${acts.up} @pointercancel=${acts.cancel}>
           <div class="progress-fill" style="${fillInlineStyle}"></div>
           <div class="card-content">
-            <div class="icon-wrap"><ha-icon .icon=${icon}></ha-icon></div>
+            <div class="icon-wrap">${this._renderTimerIcon(t, icon)}</div>
             <div class="info">
               <div class="title">${t.label}</div>
               <div class="status">${timeStr}</div>
@@ -6241,7 +6358,7 @@ class SimpleTimerCard extends LitElement {
       return html`
         <li class="${baseClasses}" style="--tcolor:${color}; ${rowStyle}" @pointerdown=${acts.down} @pointerup=${acts.up} @pointercancel=${acts.cancel}>
           <div class="row">
-            <div class="icon-wrap"><ha-icon .icon=${icon}></ha-icon></div>
+            <div class="icon-wrap">${this._renderTimerIcon(t, icon)}</div>
             <div class="info">
               <div class="title">${t.label}</div>
               <div class="status">${timeStr}</div>
@@ -6309,7 +6426,7 @@ class SimpleTimerCard extends LitElement {
       return html`
         <li class="${baseClasses}" style="--tcolor:${color}; ${rowStyle}" @pointerdown=${acts.down} @pointerup=${acts.up} @pointercancel=${acts.cancel}>
           <div class="row">
-            <div class="icon-wrap"><ha-icon .icon=${icon}></ha-icon></div>
+            <div class="icon-wrap">${this._renderTimerIcon(t, icon)}</div>
             <div class="info">
               <div class="top">
                 <div class="title">${t.label}</div>
@@ -6492,6 +6609,178 @@ class SimpleTimerCard extends LitElement {
     } else {
       this._toast("This timer can't be finished from here.");
     }
+  }
+
+  // === Flipdown style (v3.2.0) ===
+  //
+  // flipdown_vertical: two Sections rows per timer, the name above big
+  // centered digits, the controls at the inline end.
+  // flipdown_horizontal: one row like the fill styles, with small digits
+  // next to the controls.
+  // A digit folds like a split-flap display when it changes.
+
+  // The groups to show: minutes and seconds, hours from an hour, days from a day.
+  _flipGroups(ms) {
+    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    if (d) return [{ unit: "d", text: String(d) }, { unit: "h", text: pad(h) }, { unit: "m", text: pad(m) }];
+    if (total >= 3600) return [{ unit: "h", text: pad(h) }, { unit: "m", text: pad(m) }, { unit: "s", text: pad(sec) }];
+    return [{ unit: "m", text: pad(m) }, { unit: "s", text: pad(sec) }];
+  }
+
+  // One digit. When it changes, the top half of the old digit folds down onto
+  // the new one. keyed() restarts the fold for each change, so a render in
+  // the middle of it does not restart or cut it short.
+  _renderFlipDigit(slot, value, now) {
+    this._flipSlots ||= new Map();
+    let st = this._flipSlots.get(slot);
+    if (!st) {
+      st = { cur: value, prev: null, at: 0 };
+      this._flipSlots.set(slot, st);
+    } else if (st.cur !== value) {
+      st.prev = st.cur;
+      st.cur = value;
+      st.at = now;
+    }
+    st.seen = now;
+    const folding = st.prev != null && now - st.at < FLIP_MS;
+    return html`
+      <span class="fd-digit">
+        <span class="fd-half fd-top"><span>${st.cur}</span></span>
+        <span class="fd-half fd-bottom"><span>${folding ? st.prev : st.cur}</span></span>
+        ${folding ? keyed(st.at, html`
+          <span class="fd-half fd-top fd-leaf-top" aria-hidden="true"><span>${st.prev}</span></span>
+          <span class="fd-half fd-bottom fd-leaf-bottom" aria-hidden="true"><span>${st.cur}</span></span>
+        `) : ""}
+      </span>
+    `;
+  }
+
+  _renderFlipClock(t, ms, now, units = false) {
+    const groups = this._flipGroups(ms);
+    const label = groups.map((g) => `${Number(g.text)}${this._localize(g.unit)}`).join(" ");
+    const digits = groups.reduce((n, g) => n + g.text.length, 0);
+    return html`
+      <div class="fd-clock" dir="ltr" role="timer" aria-label=${label} style="--fd-n:${digits}; --fd-g:${groups.length}">
+        ${groups.map((g, gi) => html`
+          ${gi ? html`<span class="fd-sep ${groups[gi - 1].unit === "d" ? "fd-sep-day" : ""}" aria-hidden="true"></span>` : ""}
+          <span class="fd-group" aria-hidden="true">
+            <span class="fd-digits">
+              ${[...g.text].map((ch, i) => this._renderFlipDigit(`${t.id}|${g.unit}|${g.text.length - i}`, ch, now))}
+            </span>
+            ${units ? html`<span class="fd-unit">${this._localize(g.unit)}</span>` : ""}
+          </span>
+        `)}
+      </div>
+    `;
+  }
+
+  _renderItemFlip(t, style) {
+    if (this._editingTimerId === t.id) {
+      return this._editingEndTime ? this._renderEndTimeEditor(t, style) : this._renderInlineEditor(t, style);
+    }
+    const state = this._getTimerRenderState(t, style);
+    const { isPaused, isIdle, isFinished, color, icon, ring, pct, pctLeft, supportsPause, supportsManualControls, supportsSnooze, timeStr, supportsReadOnlyDismiss } = state;
+    const now = Date.now();
+    const ended = ring || isFinished;
+    const ms = ended ? 0 : (isIdle ? (t.duration || 0) : (Number(t.remaining) || 0));
+    // The digits show the time, so the status only has the rest.
+    let meta = "";
+    if (ended) meta = timeStr;
+    else if (!isIdle) {
+      const parts = [];
+      if (isPaused) parts.push(this._localize("paused"));
+      if (t.end_time && !t.auto_label && !t.count_up) {
+        parts.push(this._localize(isPaused ? "would_end_at" : "ends_at").replace("{time}", this._formatEndClock(now + ms)));
+      }
+      if (t.context_label) parts.push(t.context_label);
+      meta = parts.join(" · ");
+    }
+    const isRunning = !t.idle && !t.paused && !t.finished;
+    const canEdit = t.source === "timer" && !isRunning;
+    const acts = this._rowActionHandlers(t, canEdit);
+    const rowStyle = (canEdit || this._hasAnyRowAction(t) || this._canEditEndTime(t)) ? "cursor: pointer;" : "";
+    const progress = this._config.progress_mode === "drain" ? pctLeft : pct;
+    const classes = ["item", "flip", isPaused ? "paused" : "", ended ? "ended" : "", t.count_up ? "count-up" : ""].filter(Boolean).join(" ");
+    // Up to three buttons stack in one column. With more, the custom buttons
+    // get columns of their own and start/pause/cancel stay together at the
+    // edge, so the timer stays two rows tall.
+    const customCount = ended ? 0 : this._visibleCustomButtons(t, state).length;
+    const builtinCount = ended ? 0 : ((isIdle && supportsManualControls) || (!isIdle && supportsPause && supportsManualControls) ? 1 : 0)
+      + (supportsManualControls && !isIdle ? 1 : 0);
+    const splitButtons = customCount + builtinCount > 3;
+    const noButtons = ended ? !(supportsManualControls || supportsReadOnlyDismiss) : customCount + builtinCount === 0;
+    const customRows = Math.min(3, Math.max(1, Math.ceil(customCount / Math.ceil(customCount / 3))));
+    const custom = this._renderCustomActionButtons(t, state);
+    const actions = ended ? html`
+      ${supportsManualControls ? html`
+        ${supportsSnooze ? html`<button class="chip" @click=${() => this._handleSnooze(t)}>${this._localize("snooze")}</button>` : ""}
+        <button class="chip" @click=${() => this._handleDismiss(t)}>${this._localize("dismiss")}</button>
+      ` : supportsReadOnlyDismiss ? html`<button class="chip" @click=${() => this._handleDismiss(t)}>${this._localize("dismiss")}</button>` : ""}
+    ` : html`
+      ${splitButtons ? "" : custom}
+      ${isIdle && supportsManualControls ? html`
+        <button class="action-btn" title=${this._localize("start")} @click=${() => this._handleStart(t)}><ha-icon icon="mdi:play"></ha-icon></button>
+      ` : supportsPause && supportsManualControls ? html`
+        <button class="action-btn" title=${t.paused ? "Resume" : "Pause"} @click=${() => t.paused ? this._handleResume(t) : this._handlePause(t)}>
+          <ha-icon icon=${t.paused ? "mdi:play" : "mdi:pause"}></ha-icon>
+        </button>
+      ` : ""}
+      ${supportsManualControls && !isIdle ? html`<button class="action-btn" title=${this._localize("cancel")} @click=${() => this._handleCancel(t)}><ha-icon icon="mdi:close"></ha-icon></button>` : ""}
+    `;
+    if (style === "flipdown_horizontal") {
+      const buttonsFirst = this._config.flipdown_buttons === "before_digits" && !ended;
+      const hasButtons = ended ? (supportsManualControls || supportsReadOnlyDismiss) : customCount + builtinCount > 0;
+      const buttons = hasButtons ? html`<div class="${ended ? "chips" : "actions"}" @click=${(e) => e.stopPropagation()}>${ended ? actions : html`${custom}${actions}`}</div>` : "";
+      return html`
+        <li class="card item flip-h ${isPaused ? "paused" : ""} ${ended ? "ended" : ""}${ended ? this._ringAnimationClass() : ""}"
+          style="--tcolor:${color}; --fd-btns:${ended ? 0 : customCount + builtinCount}; ${ended ? "" : rowStyle}"
+          @pointerdown=${ended ? null : acts.down} @pointerup=${ended ? null : acts.up} @pointercancel=${ended ? null : acts.cancel}>
+          ${this._config.flipdown_fill === true ? html`<div class="progress-fill" style="width:${ended ? 100 : (isIdle ? 0 : progress)}%"></div>` : ""}
+          <div class="card-content">
+            <div class="icon-wrap">${this._renderTimerIcon(t, icon)}</div>
+            <div class="info">
+              <div class="title">${t.label}</div>
+              ${meta ? html`<div class="status">${meta}</div>` : ""}
+            </div>
+            ${buttonsFirst ? buttons : ""}
+            ${ended ? "" : this._renderFlipClock(t, ms, now)}
+            ${buttonsFirst ? "" : buttons}
+          </div>
+        </li>
+      `;
+    }
+    const showProgress = this._config.flipdown_progress === true;
+    const showUnits = this._config.flipdown_units === true;
+    const subBelow = this._config.flipdown_subtitle === "below";
+    // 104px inside two Sections rows, less the name line and each extra line.
+    const digitHeight = 80 - (showUnits ? 14 : 0) - (showProgress ? 9 : 0) - (subBelow ? 21 : 0);
+    return html`
+      <li class="${classes}${ended ? this._ringAnimationClass() : ""}" style="--tcolor:${color}; --fd-wmax:${(digitHeight / 1.46).toFixed(1)}px; ${ended ? "" : rowStyle}"
+        @pointerdown=${ended ? null : acts.down} @pointerup=${ended ? null : acts.up} @pointercancel=${ended ? null : acts.cancel}>
+        <div class="fd-row ${splitButtons ? "fd-wide" : ""} ${noButtons ? "fd-solo" : ""}">
+          <div class="fd-main">
+            <div class="fd-head">
+              <ha-icon class="fd-icon" .icon=${icon}></ha-icon>
+              <span class="fd-title">${t.label}</span>
+              ${meta && !subBelow ? html`<span class="fd-meta">- ${meta}</span>` : ""}
+            </div>
+            <div class="fd-dial">
+              ${this._renderFlipClock(t, ms, now, showUnits)}
+              ${showProgress ? html`<div class="fd-progress" aria-hidden="true"><span style="width:${ended || isIdle || t.count_up ? 0 : progress}%"></span></div>` : ""}
+            </div>
+            ${meta && subBelow ? html`<div class="fd-sub">${meta}</div>` : ""}
+          </div>
+          <div class="fd-actions" @click=${(e) => e.stopPropagation()}>
+            ${splitButtons ? html`<div class="fd-custom" style="--fd-rows:${customRows}">${custom}</div><div class="fd-builtin">${actions}</div>` : actions}
+          </div>
+        </div>
+      </li>
+    `;
   }
 
   _ringAnimationClass() {
@@ -6995,6 +7284,7 @@ class SimpleTimerCard extends LitElement {
 
   render() {
     if (!this._config) return html``;
+    if (this._inEditorDialog === "picker") return this._renderPickerPreview();
     const presets = this._config.show_timer_presets === false ? [] : (this._config.timer_presets?.length ? this._config.timer_presets : [5, 15, 30]);
     const activeTimers = this._timers.filter(t => {
       if (t.idle && t.source === "voice_pe") return false;
@@ -7020,7 +7310,21 @@ class SimpleTimerCard extends LitElement {
     } else {
       timers = this._sortTimersForDisplay([...sortedPinnedTimers, ...sortedActiveTimers]);
     }
-const layout = this._config.layout;
+    // Each layout has its own pickers, and Start only closes the one it was
+    // pressed in. A picker left open in the other layout was only hidden, so
+    // close it when the card switches, or it comes back after a timer starts.
+    const hasTimers = timers.length > 0;
+    if (this._hadTimers !== undefined && hasTimers !== this._hadTimers) {
+      if (hasTimers) this._ui.noTimerHorizontalOpen = this._ui.noTimerVerticalOpen = false;
+      else this._ui.activeFillOpen = this._ui.activeBarOpen = false;
+    }
+    this._hadTimers = hasTimers;
+    // In the card picker and editor, show what the style looks like.
+    const samplesMode = this._inEditorDialog ? this._sampleTimersMode() : null;
+    const samples = samplesMode && (samplesMode === "always" || !hasTimers) ? this._sortTimersForDisplay(this._sampleTimers()) : null;
+    if (samples) timers = samples;
+    const sampleNote = samples && !this._sampleSet ? html`<div class="sample-note">${this._localize("sample_timers")}</div>` : "";
+    const layout = this._config.layout;
     const style = this._config.style;
     const activeTimersLayout = ["fill_vertical", "bar_vertical", "circle_vertical"].includes((this._config.style || "").toLowerCase()) ? "vertical" : "horizontal";
     const showPresetsInActive = this._config.show_timer_presets !== false && this._config.show_active_header !== false;
@@ -7071,9 +7375,9 @@ const layout = this._config.layout;
         ${this._renderCustomTimerPicker("vertical")}
       </div>
     `;
-    const renderFn = activeTimersLayout === "vertical"
-      ? this._renderItemVertical.bind(this)
-      : this._renderItem.bind(this);
+    const renderFn = style.startsWith("flipdown")
+      ? this._renderItemFlip.bind(this)
+      : (activeTimersLayout === "vertical" ? this._renderItemVertical.bind(this) : this._renderItem.bind(this));
     this._renderedTimerCount = timers.length;
     const maxRows = parseInt(this._config.max_rows, 10);
     const truncated = Number.isFinite(maxRows) && maxRows > 0 && timers.length > maxRows;
@@ -7101,7 +7405,8 @@ const layout = this._config.layout;
     this._moreInTitle = moreWhere === "title" ? moreBadge : null;
     const moreBelow = moreWhere === "below" ? html`<div class="more-below">${moreBadge}</div>` : "";
     const headTitle = html`<div class="head-title"><h4>${this._localize("active_timers")}</h4>${moreWhere === "header" ? moreBadge : ""}</div>`;
-    const useGrid = (activeTimersLayout === "vertical") || (style === "circle_vertical");
+    // Flip digits need the full width, so flipdown is always one per row.
+    const useGrid = !style.startsWith("flipdown") && ((activeTimersLayout === "vertical") || (style === "circle_vertical"));
     const cols = (useGrid && shownTimers.length > 1) ? 2 : 1;
     const listClass = useGrid ? `list vgrid cols-${cols}` : "list";
     const activeCard = style.startsWith("fill_") ? html`
@@ -7123,10 +7428,11 @@ const layout = this._config.layout;
           </div>
         ` : ""}
         ${this._renderCustomTimerPicker("fill")}
-        <ul class="${listClass}">
+        <ul class="${listClass}" ?inert=${!!samples}>
           ${renderList()}
         </ul>
         ${moreBelow}
+        ${sampleNote}
       </div>
     ` : html`
       <div class="card ${this._ui.activeBarOpen ? "card-show" : ""}">
@@ -7147,10 +7453,11 @@ const layout = this._config.layout;
           </div>
         ` : ""}
         ${this._renderCustomTimerPicker("bar")}
-        <ul class="${listClass}">
+        <ul class="${listClass}" ?inert=${!!samples}>
           ${renderList()}
         </ul>
         ${moreBelow}
+        ${sampleNote}
       </div>
     `;
     const cardActs = this._cardActionHandlers();
@@ -7181,7 +7488,7 @@ const layout = this._config.layout;
       .card.expanded .picker { display: block; padding: 12px 8px 8px; }
       .card-show .active-picker { display: block; margin-bottom: 8px; padding: 8px 0; }
       .icon-wrap { width: 36px; height: 36px; border-radius: var(--ha-card-border-radius, 50%); background: color-mix(in srgb, var(--tcolor, var(--primary-color)) 18%, var(--ha-card-background, var(--card-background-color))); display: flex; align-items: center; justify-content: center; flex: 0 0 36px; }
-      .icon-wrap ha-icon { --mdc-icon-size: 22px; color: var(--tcolor, var(--primary-color)); }
+      .icon-wrap ha-icon, .icon-wrap ha-svg-icon { --mdc-icon-size: 22px; color: var(--tcolor, var(--primary-color)); }
       .nt-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 20px; }
       .nt-sub { margin: 0; font-size: 12px; color: var(--secondary-text-color); line-height: 16px; }
       .btn { font-weight: 600; border-radius: var(--stc-chip-radius); padding: 6px 10px; font-size: 12px; border: none; cursor: pointer; }
@@ -7239,6 +7546,8 @@ const layout = this._config.layout;
       .more-badge ha-icon { --mdc-icon-size: 16px; }
       .more-badge span + ha-icon { margin-inline-start: 1px; margin-inline-end: -4px; }
       .more-below { display: flex; justify-content: center; padding: 2px 0 4px; }
+      .picker-preview { display: flex; flex-direction: column; gap: 8px; }
+      .sample-note { text-align: center; font-size: 11px; color: var(--secondary-text-color); padding: 0 8px 6px; }
       .more-badge:hover { background: color-mix(in srgb, var(--primary-color) 22%, var(--card-background-color, #fff)); }
       .picker-section { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
       .picker-section-label { font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
@@ -7289,6 +7598,76 @@ const layout = this._config.layout;
       .action-device { display: flex; flex-direction: column; gap: 8px; width: 90%; }
       .action-device .text-input { width: 100%; box-sizing: border-box; }
       .selected-entity { display: inline-flex; align-items: center; gap: 6px; }
+      /* Flipdown: two Sections rows (2 x 56px + 8px gap) per timer. */
+      .item.flip { min-height: 120px; padding: 8px 0; display: flex; align-items: center; container: stc / inline-size; }
+      .fd-row { width: 100%; display: grid; align-items: center; column-gap: 4px;
+        grid-template-columns: minmax(var(--fd-side, 40px), 1fr) minmax(0, auto) minmax(var(--fd-side, 40px), 1fr); }
+      .item.flip.ended .fd-row { --fd-side: 84px; }
+      /* No buttons: the name can use the whole width. */
+      .item.flip .fd-row.fd-solo { --fd-side: 0px; column-gap: 0; }
+      /* The digits take the room the controls leave, up to --fd-wmax wide. */
+      .fd-row { --fd-reserve: 96px; }
+      .fd-row.fd-wide { --fd-reserve: 150px; }
+      .item.flip.ended .fd-row { --fd-reserve: 180px; }
+      .fd-main { grid-column: 2; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      /* Fixed line heights, so a theme's line height or a status that comes and
+         goes never changes the row's height. */
+      .fd-head { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; height: 20px; line-height: 20px; }
+      .fd-icon { --mdc-icon-size: 18px; color: var(--tcolor, var(--primary-color)); flex: 0 0 auto; }
+      .fd-title { font-size: 14px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 2ch; }
+      .fd-meta { font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; min-width: 0; }
+      .fd-sub { font-size: 13px; line-height: 17px; height: 17px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      .fd-actions { grid-column: 3; justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .fd-actions .action-btn { display: inline-flex; }
+      .fd-row.fd-wide .fd-actions { flex-direction: row; gap: 4px; }
+      .fd-custom { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--fd-rows, 3), auto); align-items: center; justify-items: center; gap: 2px 4px; }
+      .fd-builtin { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .item.flip.ended .fd-actions { display: flex; flex-direction: column; gap: 6px; }
+      /* Two or more button columns: the digits center in the room left over. */
+      .fd-row.fd-wide { grid-template-columns: minmax(0, 1fr) auto; }
+      .fd-row.fd-wide .fd-main { grid-column: 1; }
+      .fd-row.fd-wide .fd-actions { grid-column: 2; }
+      .fd-clock { display: flex; align-items: flex-start; --fd-gap: 6px; --fd-dgap: 3px; gap: var(--fd-gap);
+        --fd-w: clamp(14px, calc((100cqi - var(--fd-reserve, 96px) - (var(--fd-n) - var(--fd-g)) * var(--fd-dgap) - (var(--fd-g) - 1) * (2 * var(--fd-gap) + 4px)) / var(--fd-n)), var(--fd-wmax, 40px));
+        --fd-h: calc(var(--fd-w) * 1.46); --fd-font: calc(var(--fd-w) * 1.08); --fd-radius: calc(var(--fd-w) * .26);
+        --fd-tile: color-mix(in srgb, var(--primary-text-color) 8%, var(--ha-card-background, var(--card-background-color, #fff)));
+        --fd-ink: var(--primary-text-color); }
+      .fd-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .fd-digits { display: flex; gap: var(--fd-dgap); }
+      .fd-unit { font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); }
+      .fd-dial { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+      .fd-progress { width: 100%; height: 3px; border-radius: 3px; overflow: hidden;
+        background: color-mix(in srgb, var(--tcolor, var(--primary-color)) 18%, transparent); }
+      .fd-progress > span { display: block; height: 100%; border-radius: 3px; background: var(--tcolor, var(--primary-color)); transition: width .25s linear; }
+      .fd-sep { align-self: flex-start; height: var(--fd-h); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--fd-h) * .16); width: 4px; }
+      .fd-sep::before, .fd-sep::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--tcolor, var(--primary-color)); opacity: .75; }
+      /* Days are followed by a space, not a colon: 2 05:30. */
+      .fd-sep.fd-sep-day::before, .fd-sep.fd-sep-day::after { content: none; }
+      .fd-digit { position: relative; width: var(--fd-w); height: var(--fd-h); perspective: 220px;
+        font-size: var(--fd-font); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fd-ink); }
+      .fd-half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--fd-tile); backface-visibility: hidden; }
+      .fd-half > span { display: block; height: var(--fd-h); line-height: var(--fd-h); text-align: center; }
+      .fd-top { top: 0; border-radius: var(--fd-radius) var(--fd-radius) 0 0; }
+      .fd-bottom { bottom: 0; border-radius: 0 0 var(--fd-radius) var(--fd-radius); }
+      .fd-bottom > span { transform: translateY(-50%); }
+      /* The hinge: a thin line in the card's color across the middle. */
+      .fd-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+        background: var(--ha-card-background, var(--card-background-color, #fff)); opacity: .9; }
+      .fd-bottom { box-shadow: 0 1px 2px color-mix(in srgb, #000 12%, transparent); }
+      .fd-leaf-top { z-index: 2; transform-origin: 50% 100%; animation: fd-fold-top ${FLIP_MS / 2}ms ease-in forwards; }
+      .fd-leaf-bottom { z-index: 2; transform-origin: 50% 0; transform: rotateX(90deg); animation: fd-fold-bottom ${FLIP_MS / 2}ms ease-out ${FLIP_MS / 2}ms forwards; }
+      @keyframes fd-fold-top { from { transform: rotateX(0deg); } to { transform: rotateX(-90deg); } }
+      @keyframes fd-fold-bottom { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+      @media (prefers-reduced-motion: reduce) { .fd-leaf-top, .fd-leaf-bottom { display: none; } }
+      .item.flip.paused .fd-digit { opacity: .55; }
+      .item.flip.ended .fd-clock { --fd-tile: color-mix(in srgb, var(--tcolor, var(--primary-color)) 22%, var(--ha-card-background, var(--card-background-color, #fff))); }
+      /* Horizontal: small digits next to the controls. The buttons have room
+         around their icons, so the digits sit closer to them. */
+      .item.flip-h .fd-clock + .actions, .item.flip-h .actions + .fd-clock { margin-inline-start: -8px; }
+      .item.flip-h { container: stc / inline-size; }
+      .item.flip-h .fd-clock { flex: 0 0 auto; --fd-gap: 3px; --fd-dgap: 2px; --fd-wmax: 24px; --fd-reserve: calc(150px + var(--fd-btns, 0) * 36px); }
+      @container stc (max-width: 300px) { .item.flip-h .icon-wrap { display: none; } .item.flip-h .fd-clock { --fd-reserve: calc(102px + var(--fd-btns, 0) * 36px); } }
+      .item.flip-h.paused .fd-digit { opacity: .55; }
       .item { box-sizing: border-box; position: relative; border-radius: var(--ha-card-border-radius, 12px); overflow: hidden; padding: 8px 0; min-height: 56px; background: var(--stc-item-background, transparent); }
       .item .info { display: flex; flex-direction: column; justify-content: center; height: 36px; flex: 1; overflow: hidden; }
       .item .title { font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
@@ -7298,7 +7677,10 @@ const layout = this._config.layout;
       .item .actions { display: flex; gap: 4px; align-items: center; height: 36px; }
       .item .action-btn { color: var(--secondary-text-color); background: none; border: 0; padding: 4px; cursor: pointer; border-radius: 50%; transition: all 0.2s; }
       .bar .row { display: flex; align-items: center; gap: 12px; height: 40px; }
-      .bar .top { display: flex; align-items: center; justify-content: space-between; height: 18px; }
+      .bar .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 18px; min-width: 0; }
+      /* On a narrow row the status shortens first, then the name. */
+      .bar .top .title { flex-shrink: 1; min-width: 0; }
+      .bar .top .status { flex-shrink: 1000; min-width: 0; }
       .track { width: 100%; height: 8px; border-radius: var(--stc-chip-radius); background: color-mix(in srgb, var(--tcolor, var(--primary-color)) 10%, transparent); margin-top: 2px; overflow: hidden; }
       .fill { height: 100%; width: 0%; border-radius: var(--stc-chip-radius); background: var(--tcolor, var(--primary-color)); transition: width 1s linear; }
       .chip { font-weight: 600; color: color-mix(in srgb, var(--tcolor, var(--primary-color)) 70%, white); border-radius: var(--stc-chip-radius); padding: 4px 8px; font-size: 12px; background: none; border: 1px solid color-mix(in srgb, var(--tcolor, var(--primary-color)) 20%, transparent); cursor: pointer; }
@@ -7357,10 +7739,13 @@ const layout = this._config.layout;
       .ring-pulse .icon-wrap { animation: stcRingGlow 1s ease-in-out infinite; }
       .ring-pulse .icon-wrap ha-icon { animation: stcRingPulse 1s ease-in-out infinite; }
       .ring-swing .icon-wrap ha-icon { animation: stcRingSwing 1.2s ease-in-out infinite; transform-origin: 50% 10%; }
+      /* Vertical flipdown has its icon in the name line, without a wrap. */
+      .ring-pulse .fd-icon { animation: stcRingPulse 1s ease-in-out infinite; }
+      .ring-swing .fd-icon { animation: stcRingSwing 1.2s ease-in-out infinite; transform-origin: 50% 10%; }
       .ring-shake { animation: stcRingShake 2s ease-in-out infinite; }
       .ring-hop { animation: stcRingHop 1.8s ease-in-out infinite; }
       @media (prefers-reduced-motion: reduce) {
-        .ring-pulse .icon-wrap, .ring-pulse .icon-wrap ha-icon, .ring-swing .icon-wrap ha-icon, .ring-shake, .ring-hop { animation: none; }
+        .ring-pulse .icon-wrap, .ring-pulse .icon-wrap ha-icon, .ring-swing .icon-wrap ha-icon, .ring-pulse .fd-icon, .ring-swing .fd-icon, .ring-shake, .ring-hop { animation: none; }
       }
       .editor-row { flex-direction: column; align-items: center; padding: 12px; height: auto !important; min-height: 100px; }
       .editor-container { width: 100%; display: flex; flex-direction: column; align-items: center; }
@@ -7381,7 +7766,7 @@ const layout = this._config.layout;
 }
 
 class SimpleTimerCardEditor extends LitElement {
-  static get properties() { return { hass: {}, _config: {}, _expandedSections: { state: true }, _showAdvanced: { state: true }, _searchQuery: { state: true } }; }
+  static get properties() { return { hass: {}, _config: {}, _expandedSections: { state: true }, _showAdvanced: { state: true }, _searchQuery: { state: true }, _previewSamplesAlways: { state: true } }; }
 
   constructor() {
     super();
@@ -7394,6 +7779,16 @@ class SimpleTimerCardEditor extends LitElement {
     };
     this._showAdvanced = this._readEditorMode();
     this._searchQuery = "";
+    try { this._previewSamplesAlways = localStorage.getItem(PREVIEW_SAMPLES_KEY) === "always"; } catch { this._previewSamplesAlways = false; }
+  }
+
+  _setPreviewSamples(always) {
+    this._previewSamplesAlways = always === true;
+    try {
+      if (this._previewSamplesAlways) localStorage.setItem(PREVIEW_SAMPLES_KEY, "always");
+      else localStorage.removeItem(PREVIEW_SAMPLES_KEY);
+    } catch {}
+    window.dispatchEvent(new CustomEvent(PREVIEW_SAMPLES_EVENT));
   }
 
   _readEditorMode() {
@@ -8250,6 +8645,11 @@ _pinnedTimerValueChanged(ev, index) {
       group_by: "none",
       device_label: "auto",
       target_picker: "auto",
+      flipdown_progress: false,
+      flipdown_units: false,
+      flipdown_subtitle: "title",
+      flipdown_fill: false,
+      flipdown_buttons: "after_digits",
     };
 
     const cleaned = { ...(config || {}) };
@@ -8529,6 +8929,16 @@ _pinnedTimerValueChanged(ev, index) {
         { value: "bar_horizontal", label: "Progress bar (horizontal)" },
         { value: "circle_vertical", label: "Circle (vertical)" },
         { value: "circle_horizontal", label: "Circle (horizontal)" },
+        { value: "flipdown_vertical", label: "Flipdown (vertical)" },
+        { value: "flipdown_horizontal", label: "Flipdown (horizontal)" },
+      ],
+      flipdown_subtitle: [
+        { value: "title", label: "Next to the name" },
+        { value: "below", label: "Below the digits" },
+      ],
+      flipdown_buttons: [
+        { value: "after_digits", label: "After the digits" },
+        { value: "before_digits", label: "Before the digits" },
       ],
       progress_mode: [
         { value: "drain", label: "Drain" },
@@ -8639,7 +9049,47 @@ _pinnedTimerValueChanged(ev, index) {
         <mwc-list-item value="bar_horizontal">Progress bar (horizontal)</mwc-list-item>
         <mwc-list-item value="circle_vertical">Circle (vertical)</mwc-list-item>
         <mwc-list-item value="circle_horizontal">Circle (horizontal)</mwc-list-item>
+        <mwc-list-item value="flipdown_vertical">Flipdown (vertical)</mwc-list-item>
+        <mwc-list-item value="flipdown_horizontal">Flipdown (horizontal)</mwc-list-item>
       </ha-select>
+      <label class="toggle-row" title="Remembered in this browser">
+        <ha-switch .checked=${this._previewSamplesAlways === true} @change=${(e) => this._setPreviewSamples(!!e.target.checked)}></ha-switch>
+        <div class="toggle-text">
+          <span class="toggle-title">Preview with sample timers</span>
+          <span class="toggle-desc">Show a running and a ringing sample in the preview even while timers are running. Without it, samples show only when nothing is running. Only in this editor, never saved to the card.</span>
+        </div>
+      </label>
+      ${this._config.style === "flipdown_vertical" ? html`
+        <label class="toggle-row">
+          <ha-switch .checked=${this._config.flipdown_units === true} .configValue=${"flipdown_units"} @change=${this._valueChanged}></ha-switch>
+          <div class="toggle-text">
+            <span class="toggle-title">Show unit labels</span>
+            <span class="toggle-desc">D, H, M and S below the digits. The digits get smaller to make room.</span>
+          </div>
+        </label>
+        <label class="toggle-row">
+          <ha-switch .checked=${this._config.flipdown_progress === true} .configValue=${"flipdown_progress"} @change=${this._valueChanged}></ha-switch>
+          <div class="toggle-text">
+            <span class="toggle-title">Show a progress line</span>
+            <span class="toggle-desc">A thin line below the digits. The digits get smaller to make room.</span>
+          </div>
+        </label>
+        <ha-select label="Status" helper="Where a timer's status goes, such as Paused or what happens when it ends." naturalMenuWidth fixedMenuPosition .value=${this._config.flipdown_subtitle || "title"} .configValue=${"flipdown_subtitle"} .options=${SELECT_OPTIONS.flipdown_subtitle} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
+          ${SELECT_OPTIONS.flipdown_subtitle.map((o) => html`<mwc-list-item value=${o.value}>${o.label}</mwc-list-item>`)}
+        </ha-select>
+      ` : ""}
+      ${this._config.style === "flipdown_horizontal" ? html`
+        <label class="toggle-row">
+          <ha-switch .checked=${this._config.flipdown_fill === true} .configValue=${"flipdown_fill"} @change=${this._valueChanged}></ha-switch>
+          <div class="toggle-text">
+            <span class="toggle-title">Background fill</span>
+            <span class="toggle-desc">Fill the row with the timer's color as time passes.</span>
+          </div>
+        </label>
+        <ha-select label="Buttons" helper="Where the buttons go in the row." naturalMenuWidth fixedMenuPosition .value=${this._config.flipdown_buttons || "after_digits"} .configValue=${"flipdown_buttons"} .options=${SELECT_OPTIONS.flipdown_buttons} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
+          ${SELECT_OPTIONS.flipdown_buttons.map((o) => html`<mwc-list-item value=${o.value}>${o.label}</mwc-list-item>`)}
+        </ha-select>
+      ` : ""}
     `;
 
     const displayContent = html`
