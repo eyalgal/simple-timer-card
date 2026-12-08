@@ -137,6 +137,10 @@ notifications and tap actions, is in the editor's **Advanced** mode and in
 [Voice PE](voice-pe/voice-pe.md) and
 [Voice PE with ESPHome](voice-pe/voice-pe-esphome.md)
 
+**Using an AI assistant to write your card?** Point it at
+[`llms.txt`](https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/llms.txt),
+a short, exact summary of the options.
+
 ---
 
 ## ⬆️ Updating to v3

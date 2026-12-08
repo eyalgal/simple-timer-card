@@ -1,0 +1,110 @@
+# Simple Timer Card
+
+> A Home Assistant Lovelace card (`custom:simple-timer-card`) that shows and controls timers from many sources in one place: native `timer.*` entities, voice satellite timer lists (Voice PE and other ESPHome satellites), Alexa, Google Home, helpers, MQTT, timestamps, and timers the card creates itself. With the optional companion integration, timers live in Home Assistant and can run an action when they end. Installed through Marketplace (fka HACS).
+
+This file is for AI assistants that write card YAML for users. The full option reference is CONFIGURATION.md; everything below is a short, exact summary of it. Only use options listed there. Do not invent option names or values.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/README.md): what the card does, install, what's new
+- [CONFIGURATION.md](https://raw.githubusercontent.com/eyalgal/simple-timer-card/main/CONFIGURATION.md): every option, with examples
+- [Companion integration](https://raw.githubusercontent.com/eyalgal/simple-timer-card-integration/main/README.md): server-side timers, actions when timers end, events
+- [Releases](https://github.com/eyalgal/simple-timer-card/releases): what changed in each version
+
+## Optional
+
+- [Example automations](https://github.com/eyalgal/simple-timer-card/tree/main/examples)
+- [Timer list event blueprint](https://github.com/eyalgal/simple-timer-card/blob/main/blueprints/automation/simple_timer_card/timer_list_event.yaml)
+- [Legacy Voice PE setup](https://github.com/eyalgal/simple-timer-card/blob/main/voice-pe/voice-pe.md): only for Voice PE firmware without timer lists
+
+## Minimal configs
+
+```yaml
+type: custom:simple-timer-card
+entities:
+  - timer.kitchen
+```
+
+```yaml
+# Every voice, Alexa and Google Home timer, without listing devices.
+type: custom:simple-timer-card
+auto_discover_timer_lists: true
+auto_discover_alexa: true
+auto_discover_google: true
+```
+
+```yaml
+# Timers stored in Home Assistant (needs the companion integration), with
+# one-tap actions for when a timer ends.
+type: custom:simple-timer-card
+storage: integration
+style: flipdown_vertical
+device_timers:
+  - entity: fan.air_purifier          # default action: turn_off
+  - entity: climate.upstairs
+    service: climate.set_temperature
+    data:
+      hvac_mode: cool
+      temperature: 72
+    name: Cool to 72
+  - command: lock the front door      # an Assist command
+  - announce: media_player.kitchen    # speak when the timer ends
+    message: The oven timer is done
+pinned_timers:
+  - id: purifier_30
+    name: Purifier off
+    duration: 30m
+    on_finish:
+      entity: fan.air_purifier
+      service: turn_off
+```
+
+## Card options (summary)
+
+Appearance:
+- `style`: `bar_horizontal` (default), `bar_vertical`, `fill_horizontal`, `fill_vertical`, `circle_horizontal`, `circle_vertical`, `flipdown_vertical`, `flipdown_horizontal`. `flipdown` is an old alias of `flipdown_vertical`; write `flipdown_vertical`.
+- `layout`: `horizontal` (default) or `vertical`. Only the empty card (no timers running).
+- `progress_mode`: `drain` (default), `fill`, `milestones` (bar styles only; then `milestone_unit`, `milestone_pulse`).
+- `title`, `show_active_header` (true), `hide_when_empty` (false), `max_rows`, `group_by` (`none`, `device`, `area`, `source`), `device_label` (`auto`, `device`, `area`, `none`), `language` (`en`, `de`, `es`, `da`, `it`, `fr`, `he`, `pl`, `nl`, `sv`).
+- `ring_animation`: `none` (default), `pulse`, `swing`, `shake`, `hop`.
+- Flipdown only. `flipdown_vertical`: `flipdown_units` (false), `flipdown_progress` (false), `flipdown_subtitle` (`title` or `below`). `flipdown_horizontal`: `flipdown_fill` (false), `flipdown_buttons` (`after_digits` or `before_digits`). Other styles ignore them.
+- `time_format`: `hms` (default), `hm`, `ss`, `dhms`, `human_compact`, `human_short`, `human_natural`; `time_format_units` limits the units of `human_*` formats.
+- `sort_by` (`time_left`, `name`), `sort_order` (`asc`, `desc`), `pinned_timers_position` (`inline`, `top`, `bottom`).
+
+Timer sources (`entities:`; each entry is an entity ID or an object):
+- Object keys: `entity` (required), `name`, `mode`, `icon`, `color`, `expired_subtitle`, `buttons`, audio keys, plus source-specific keys in CONFIGURATION.md.
+- `mode` is auto-detected; set it only when needed: `timer`, `timer_list`, `voice_satellite`, `count_up`, `alexa`, `google`, `voice_pe`, `helper`, `timestamp`, `minutes_attr`.
+- Auto-discovery: `auto_discover_timer_lists`, `auto_discover_alexa`, `auto_discover_google`, `auto_discover_voice_satellites` (all false by default).
+- `timers_template`: a Jinja template that returns rows (see Template rows in CONFIGURATION.md).
+- `source_styles`: default `icon` / `color` per source type.
+
+Creating timers:
+- `timer_presets` (`[5, 15, 30]`), `show_timer_presets` (true), `timer_name_presets`, `minute_buttons` (`[1, 5, 10]`), `default_new_timer_duration_mins` (15).
+- `custom_timer_input`: `stepper` (default), `keypad`, `end_time`; `show_timer_input_selector` (false).
+- `snooze_duration` (minutes, 5), `default_timer_icon`, `default_timer_color`.
+- `pinned_timers`: list of `{id, name, duration, icon, color, on_finish, buttons, ...}`; always give an `id`.
+- `buttons` (card or per entity / pin): `action` is `add` or `reduce` (with `amount`), `restart`, `finish`, `pause`, or a Home Assistant action object (then `icon` is required); `show_when` limits states.
+
+Storage:
+- `storage`: `local` (this browser), `mqtt`, or `integration` (the companion). Default: local, or mqtt when `default_timer_entity` is an MQTT sensor. A card added after installing the integration gets `storage: integration`.
+- `default_timer_entity`: where new timers go (a `timer.*`, a `timer_list.*` such as a Voice PE, a helper, or the MQTT sensor). `default_timer_area`: start new timers on the voice satellite in that area.
+- `storage_namespace`: separates the timers of cards that share a browser store.
+
+When timers end:
+- `expire_action`: `keep` (default; shown for `expire_keep_for` seconds, 120), `remove`, `dismiss` (stays until dismissed).
+- `audio_enabled`, `audio_file_url`, `audio_repeat_count`, `audio_play_until_dismissed`; `notify` for push notifications.
+- Actions when a timer ends: `device_timers` (quick actions), `on_finish` on pinned timers, `action_timers` (true). They need the companion integration.
+
+Durations: a bare number means minutes; strings take `s`, `m`, `h`, `d` (`90s`, `30m`, `1h`, `2d`).
+
+## Common mistakes
+
+- Wrong project: this is `custom:simple-timer-card` by eyalgal, not the "Simple Timer" integration by ArikShemesh.
+- Actions when a timer ends (`device_timers`, `on_finish`, the "Do something when it ends" link) need the companion integration, `simple-timer-card-integration`. Without it they are hidden and not run.
+- Voice timers (`timer_list.*`) need a Home Assistant version where the satellite has a timer list: ESPHome satellites such as Voice PE from 2026.12. Older setups use the legacy Voice PE guide.
+- Alexa and Google Home timers are read-only: they show, and can be dismissed when ringing, but can't be started or paused from the card. Dismissing an Alexa timer only hides it; the speaker keeps ringing.
+- There is no `mdi:amazon-alexa` icon. Use an icon pack such as Simple Icons (`si:amazonalexa`) or Custom Brand Icons (`phu:alexa-logo`), or an `mdi:` icon.
+- `flipdown_*` options only apply to flipdown styles, and `milestones` only to bar styles.
+- `layout` only changes the empty card; running timers use `style`.
+- Browser (`local`) timers live in that browser only. Use `storage: integration` (or MQTT) to share timers across devices.
+- Editor-only preferences (Advanced mode, "Preview with sample timers") are stored in the browser, not in YAML.
