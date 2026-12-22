@@ -65,7 +65,7 @@ Appearance:
 - `style`: `bar_horizontal` (default), `bar_vertical`, `fill_horizontal`, `fill_vertical`, `circle_horizontal`, `circle_vertical`, `flipdown_vertical`, `flipdown_horizontal`. `flipdown` is an old alias of `flipdown_vertical`; write `flipdown_vertical`.
 - `layout`: `horizontal` (default) or `vertical`. Only the empty card (no timers running).
 - `progress_mode`: `drain` (default), `fill`, `milestones` (bar styles only; then `milestone_unit`, `milestone_pulse`).
-- `title`, `show_active_header` (true), `hide_when_empty` (false), `max_rows`, `group_by` (`none`, `device`, `area`, `source`), `device_label` (`auto`, `device`, `area`, `none`), `language` (`en`, `de`, `es`, `da`, `it`, `fr`, `he`, `pl`, `nl`, `sv`).
+- `title`, `show_active_header` (true), `hide_when_empty` (false), `max_rows`, `group_by` (`none`, `device`, `area`, `source`), `device_label` (`auto`, `device`, `area`, `none`), `language` (leave it out or `auto` to follow each user's Home Assistant language; or `en`, `de`, `es`, `da`, `it`, `fr`, `he`, `pl`, `nl`, `sv` for everyone).
 - `ring_animation`: `none` (default), `pulse`, `swing`, `shake`, `hop`.
 - Flipdown only. `flipdown_vertical`: `flipdown_units` (false), `flipdown_progress` (false), `flipdown_subtitle` (`title` or `below`). `flipdown_horizontal`: `flipdown_fill` (false), `flipdown_buttons` (`after_digits` or `before_digits`). Other styles ignore them.
 - `time_format`: `hms` (default), `hm`, `ss`, `dhms`, `human_compact`, `human_short`, `human_natural`; `time_format_units` limits the units of `human_*` formats.

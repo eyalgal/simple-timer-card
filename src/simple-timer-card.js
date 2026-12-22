@@ -5,7 +5,7 @@
  *
  * Author: eyalgal
  * License: MIT
- * Version: 3.2.0
+ * Version: 3.2.1
  * For more information, visit: https://github.com/eyalgal/simple-timer-card
  */
 
@@ -16,7 +16,7 @@ import { live } from "lit/directives/live.js";
 import { keyed } from "lit/directives/keyed.js";
 import { MAX_TIMER_SECONDS, TIMER_INPUTS, normalizeTimerInput, durationDigitFields, durationDigitsToSeconds, secondsToDurationDigits, editDurationDigits } from "./duration-input.js";
 
-const cardVersion="3.2.0";
+const cardVersion="3.2.1";
 
 const DAY_IN_MS = 86400000;
 const YEAR_IN_MS = 365 * DAY_IN_MS;
@@ -783,16 +783,19 @@ class SimpleTimerCard extends LitElement {
     return div.textContent;
   }
 
+  // Each user's Home Assistant language, unless the card sets one.
+  _language() {
+    const set = this._config?.language;
+    const raw = set && set !== "auto" ? set : (this.hass?.language || "en");
+    return String(raw).toLowerCase().split(/[-_]/)[0];
+  }
+
   _localize(key) {
-    const raw = this._config?.language || this.hass?.language || "en";
-    const lang = String(raw).toLowerCase().split(/[-_]/)[0];
-    return TRANSLATIONS[lang]?.[key] || TRANSLATIONS["en"][key] || key;
+    return TRANSLATIONS[this._language()]?.[key] || TRANSLATIONS["en"][key] || key;
   }
 
   _isRTL() {
-    const raw = this._config?.language || this.hass?.language || "en";
-    const lang = String(raw).toLowerCase().split(/[-_]/)[0];
-    return lang === "he" || lang === "ar" || lang === "fa" || lang === "ur";
+    return ["he", "ar", "fa", "ur"].includes(this._language());
   }
 
   _validateAudioUrl(url) {
@@ -8047,7 +8050,12 @@ class SimpleTimerCardEditor extends LitElement {
     if (value === undefined || value === null) value = target.value;
     if (typeof value !== "string" || value === "") return;
     if (value === this._config[key]) return;
-    if (key === "style") {
+    if (key === "language" && value === "auto") {
+      if (this._config.language === undefined) return;
+      const { language, ...rest } = this._config;
+      this._config = rest;
+      this._updateConfig(null, true);
+    } else if (key === "style") {
       this._updateConfig({ style: _normalizeCardStyle(value) }, true);
     } else if (key === "custom_timer_input") {
       this._updateConfig({ custom_timer_input: normalizeTimerInput(value) }, true);
@@ -8946,6 +8954,7 @@ _pinnedTimerValueChanged(ev, index) {
         { value: "milestones", label: "Milestones (bar styles only)" },
       ],
       language: [
+        { value: "auto", label: "Automatic (Home Assistant language)" },
         { value: "da", label: "Dansk" },
         { value: "de", label: "Deutsch" },
         { value: "en", label: "English" },
@@ -9106,7 +9115,8 @@ _pinnedTimerValueChanged(ev, index) {
           <mwc-list-item value="milestones">Milestones (bar styles only)</mwc-list-item>
         </ha-select>
 
-        <ha-select label="Language" helper="Override the auto-detected display language." naturalMenuWidth fixedMenuPosition .value=${(String(this._config.language || this.hass?.language || "en").toLowerCase().split(/[-_]/)[0])} .configValue=${"language"} .options=${SELECT_OPTIONS.language} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
+        <ha-select label="Language" helper="Automatic follows each user's Home Assistant language. Pick one to use it for everyone." naturalMenuWidth fixedMenuPosition .value=${this._config.language && this._config.language !== "auto" ? String(this._config.language).toLowerCase().split(/[-_]/)[0] : "auto"} .configValue=${"language"} .options=${SELECT_OPTIONS.language} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
+          <mwc-list-item value="auto">Automatic (Home Assistant language)</mwc-list-item>
           <mwc-list-item value="en">English</mwc-list-item>
           <mwc-list-item value="de">Deutsch</mwc-list-item>
           <mwc-list-item value="es">Español</mwc-list-item>
