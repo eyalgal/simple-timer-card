@@ -25,9 +25,9 @@
   "devDependencies": {
     "@rollup/plugin-node-resolve": "^16.0.3",
     "github-slugger": "^2.0.0",
-    "jsdom": "26.1.0",
+    "jsdom": "31.3.0",
     "lit": "^3.3.2",
-    "rollup": "^4.56.0",
+    "rollup": "^5.1.0",
     "yaml": "^2.9.0"
   }
 }
