@@ -50,6 +50,11 @@ hand.
   objects, and `_updateTimers` collects them every 250 ms.
   - Controls must respect what a source supports. Alexa and Google Home are read-only.
   - `timer_list.*` entities advertise their features in `supported_features`.
+- **Never list every state while rendering:** no `Object.keys(hass.states)` or
+  `for...in`. It makes Kiosk Satellite stop filtering updates for the whole
+  view. Find IDs with `_registryIndex(hass)` and read those states by ID. The
+  editor, searches the user opens and the legacy `auto_voice_pe` discovery may
+  still list them. Tests enforce it.
 - **Companion integration:** it is the `sensor.*` entity with the
   `simple_timer_card_api` attribute (`_isCompanionList`). The card talks to it
   over the websocket subscription `simple_timer_card/item/subscribe` and its

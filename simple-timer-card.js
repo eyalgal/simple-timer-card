@@ -165,6 +165,29 @@ const TIMER_LIST_RETRY_MS = 30000;
 const TIMER_LIST_META_KEY = "simple-timer-card-timer-list-meta";
 const ENTITY_ID_RE = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 
+// Entity IDs the card looks for, taken from the entity registry instead of
+// hass.states. Listing every state makes Kiosk Satellite stop filtering updates
+// for the whole view; reading one state by ID does not. Home Assistant replaces
+// hass.entities when the registry changes, so each version is indexed once.
+// Returns null without a registry: only then may a caller list hass.states.
+const REGISTRY_INDEXES = new WeakMap();
+const REGISTRY_PLATFORMS = { simple_timer_card: "companion", alexa_media: "alexa", google_home: "google" };
+function _registryIndex(hass) {
+  const entities = hass?.entities;
+  if (!entities) return null;
+  let index = REGISTRY_INDEXES.get(entities);
+  if (index) return index;
+  index = { companion: [], alexa: [], google: [], timerLists: [], satellites: [], tts: [] };
+  for (const id of Object.keys(entities)) {
+    if (id.startsWith("timer_list.")) index.timerLists.push(id);
+    else if (id.startsWith("assist_satellite.")) index.satellites.push(id);
+    else if (id.startsWith("tts.")) index.tts.push(id);
+    else if (id.startsWith("sensor.")) index[REGISTRY_PLATFORMS[entities[id]?.platform]]?.push(id);
+  }
+  REGISTRY_INDEXES.set(entities, index);
+  return index;
+}
+
 function _cleanUndefined(obj) {
   if (!obj || typeof obj !== "object") return obj;
   for (const k of Object.keys(obj)) {
@@ -1772,9 +1795,17 @@ class SimpleTimerCard extends i$3 {
     );
     if (this._config.default_timer_entity) configured.add(this._config.default_timer_entity);
 
+    const index = _registryIndex(this.hass);
+    const candidates = index ? [
+      ...(wantTimerLists ? [...index.timerLists, ...index.companion] : []),
+      ...(wantSatellites ? index.satellites : []),
+      ...(wantAlexa ? index.alexa : []),
+      ...(wantGoogle ? index.google : []),
+    ] : Object.keys(states);
+
     const found = [];
-    for (const entityId in states) {
-      if (configured.has(entityId)) continue;
+    for (const entityId of candidates) {
+      if (configured.has(entityId) || !states[entityId]) continue;
       if (entityId.startsWith("timer_list.") || (entityId.startsWith("sensor.") && states[entityId]?.attributes?.simple_timer_card_api != null)) {
         if (wantTimerLists) found.push({ entity: entityId, mode: "timer_list" });
         continue;
@@ -1787,7 +1818,7 @@ class SimpleTimerCard extends i$3 {
       if (!entityId.startsWith("sensor.")) continue;
       const attrs = states[entityId]?.attributes;
       if (!attrs) continue;
-      // Cheap attribute probe first, since this runs against every state.
+      // Cheap attribute probe first, since this can run against every state.
       const maybeGoogle = wantGoogle && Array.isArray(attrs.timers);
       const maybeAlexa = wantAlexa && (
         attrs.sorted_active != null || attrs.sorted_all != null ||
@@ -2321,7 +2352,8 @@ class SimpleTimerCard extends i$3 {
       const entityId = typeof entityConf === "string" ? entityConf : entityConf?.entity;
       if (this._isCompanionList(entityId)) return entityId;
     }
-    return Object.keys(this.hass?.states || {}).filter((id) => this._isCompanionList(id)).sort()[0] || null;
+    const candidates = _registryIndex(this.hass)?.companion ?? Object.keys(this.hass?.states || {});
+    return candidates.filter((id) => this._isCompanionList(id)).sort()[0] || null;
   }
 
   // storage: integration sends every new timer to the companion. Without the
@@ -2659,7 +2691,7 @@ class SimpleTimerCard extends i$3 {
 
   _timerListsInArea(areaId) {
     const out = [];
-    for (const entityId of Object.keys(this.hass?.states || {})) {
+    for (const entityId of _registryIndex(this.hass)?.timerLists ?? Object.keys(this.hass?.states || {})) {
       if (!entityId.startsWith("timer_list.")) continue;
       if (this._registryInfo(entityId).areaId !== areaId) continue;
       if (!this._timerListFeatures(this.hass.states[entityId]).create) continue;
@@ -2857,6 +2889,8 @@ class SimpleTimerCard extends i$3 {
     if (domain === "assist_satellite") return true;
     if (domain !== "media_player") return false;
     if (this.hass?.entities?.[entityId]?.platform === "alexa_media") return true;
+    const index = _registryIndex(this.hass);
+    if (index) return index.tts.some((id) => this.hass.states?.[id]);
     return Object.keys(this.hass?.states || {}).some((id) => id.startsWith("tts."));
   }
 
@@ -5382,17 +5416,36 @@ class SimpleTimerCard extends i$3 {
 
   // Removing a finished timer from a satellite's timer list does not stop the
   // device ringing. Voice PE firmware with esphome/home-assistant-voice-pe#677
-  // has a "Timer ringing" switch on the same device that does.
+  // has a "Timer ringing" switch on the same device that does. Kiosk Satellite
+  // has an action for it.
   _stopSatelliteRinging(timer) {
     if (!this.hass || this._isCompanionList(timer.source_entity)) return;
     const deviceId = this.hass.entities?.[timer.source_entity]?.device_id;
     if (!deviceId) return;
+    if (this.hass.devices?.[deviceId]?.manufacturer === "kiosk_satellite") {
+      this._stopKioskRinging(timer, this.hass.devices[deviceId]);
+      return;
+    }
     for (const [entityId, entry] of Object.entries(this.hass.entities || {})) {
       if (entry?.device_id !== deviceId || !entityId.startsWith("switch.")) continue;
       const st = this.hass.states?.[entityId];
       const name = String(st?.attributes?.friendly_name || "").toLowerCase();
       if (!entityId.endsWith("_timer_ringing") && !name.endsWith("timer ringing")) continue;
       if (st?.state === "on") this.hass.callService("switch", "turn_off", { entity_id: entityId });
+    }
+  }
+
+  // vs_cancel_timer silences a ringing timer by its Home Assistant timer ID.
+  // The action is named after the kiosk's node name, normally its device name
+  // under a ks_ prefix. With another node name, ask every kiosk: timer IDs are
+  // unique, so the others have nothing to cancel.
+  _stopKioskRinging(timer, device) {
+    const suffix = "_vs_cancel_timer";
+    const actions = Object.keys(this.hass.services?.esphome || {}).filter((name) => name.endsWith(suffix));
+    const slug = String(device.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    const own = actions.filter((name) => [slug, `ks_${slug}`].includes(name.slice(0, -suffix.length)));
+    for (const action of own.length ? own : actions) {
+      Promise.resolve(this.hass.callService("esphome", action, { timer_id: String(timer.timer_list_timer_id) }, undefined, false)).catch(() => {});
     }
   }
 
@@ -9621,7 +9674,7 @@ _pinnedTimerValueChanged(ev, index) {
         <ha-switch .checked=${this._config.auto_discover_timer_lists === true} .configValue=${"auto_discover_timer_lists"} @change=${this._valueChanged}></ha-switch>
         <div class="toggle-text">
           <span class="toggle-title">Auto-discover voice timers</span>
-          <span class="toggle-desc">Voice PE and other voice satellites, plus the Simple Timer Card integration.</span>
+          <span class="toggle-desc">Voice PE, Kiosk Satellite and other voice satellites, plus the Simple Timer Card integration.</span>
         </div>
       </label>
 
@@ -9629,7 +9682,7 @@ _pinnedTimerValueChanged(ev, index) {
         <ha-switch .checked=${this._config.auto_discover_voice_satellites === true} .configValue=${"auto_discover_voice_satellites"} @change=${this._valueChanged}></ha-switch>
         <div class="toggle-text">
           <span class="toggle-title">Auto-discover browser voice satellites</span>
-          <span class="toggle-desc">Read-only timers from the Voice Satellite Card integration on wall tablets.</span>
+          <span class="toggle-desc">Read-only timers from the Voice Satellite Card integration on wall tablets. The Kiosk Satellite app uses Auto-discover voice timers instead.</span>
         </div>
       </label>
 

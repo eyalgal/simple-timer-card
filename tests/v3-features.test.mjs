@@ -174,6 +174,7 @@ test("browser voice satellites show running and paused timers read-only", () => 
       { id: "y", total_seconds: 120, started_at: now / 1000 - 500, start_minutes: 5, is_active: false },
     ] } } },
   });
+  card.hass.entities[sat] = { platform: "voice_satellite" };
   card._updateTimers();
   const byId = Object.fromEntries(card._timers.map((t) => [t.id, t]));
   const running = byId[`voice_satellite:${sat}:x`];
