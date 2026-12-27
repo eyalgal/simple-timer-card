@@ -192,6 +192,32 @@ test("dismiss and snooze stop a satellite that is still ringing, the card's own 
   assert.equal(calls.filter(([domain]) => domain === "switch").length, 2, "nothing to stop when it is not ringing");
 });
 
+test("Dismiss and Snooze stop a ringing Kiosk Satellite through its own action", async () => {
+  const { card, calls, send } = await subscribed();
+  card.hass.entities = { [LIST]: { device_id: "kiosk" } };
+  card.hass.devices = { kiosk: { name: "Kitchen Display", manufacturer: "kiosk_satellite" } };
+  card.hass.services = { ...card.hass.services, esphome: {
+    ks_kitchen_display_vs_cancel_timer: {}, ks_office_vs_cancel_timer: {}, ks_kitchen_display_vs_start_timer: {},
+  } };
+  const finish = (id) => send({ type: "change", event_type: "finished", timer: item({ timer_id: id, status: "finished", remaining: 0, ended_at: new Date().toISOString() }) });
+  const kiosk = () => calls.filter(([domain]) => domain === "esphome").map(([, action, data]) => [action, data.timer_id]);
+  const timer = (id) => card._timers.find((t) => t.timer_list_timer_id === id);
+  finish("t1");
+  card._handleDismiss(timer("t1"));
+  finish("t2");
+  card._handleSnooze(timer("t2"));
+  finish("t3");
+  card._handleDismiss({ ...timer("t3"), _isBeingRemoved: true });
+  assert.deepEqual(kiosk(), [["ks_kitchen_display_vs_cancel_timer", "t1"], ["ks_kitchen_display_vs_cancel_timer", "t2"]],
+    "only this kiosk, and not for the card's own clean-up");
+
+  card.hass.devices.kiosk.name = "Renamed node";
+  finish("t4");
+  card._handleDismiss(timer("t4"));
+  assert.deepEqual(kiosk().slice(2), [["ks_kitchen_display_vs_cancel_timer", "t4"], ["ks_office_vs_cancel_timer", "t4"]],
+    "asks every kiosk when the node name is not the device name");
+});
+
 test("read-only lists render without controls and still allow a card-only dismiss", async () => {
   const { card, calls, send } = await subscribed({ features: 0 });
   send({ type: "change", event_type: "finished", timer: item({ status: "finished", remaining: 0, ended_at: new Date().toISOString() }) });

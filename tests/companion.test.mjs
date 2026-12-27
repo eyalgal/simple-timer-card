@@ -387,7 +387,7 @@ test("announce on a speaker lists speakers that can speak and goes through the c
     "media_player.spotify": { state: "idle", attributes: { friendly_name: "Spotify", supported_features: 2048 } },
     "tts.home_assistant_cloud": { state: "unknown", attributes: {} },
   } });
-  card.hass.entities = { "media_player.echo": { platform: "alexa_media" } };
+  card.hass.entities = { "media_player.echo": { platform: "alexa_media" }, "tts.home_assistant_cloud": { platform: "cloud" }, [LIST]: { platform: "simple_timer_card" } };
   card.hass.services.notify = { alexa_media: {} };
   assert.deepEqual(card._searchAnnounceSpeakers("").sort(), ["assist_satellite.kitchen", "media_player.echo", "media_player.sonos"]);
   assert.deepEqual(card._announceActions("media_player.sonos", "hi"),
@@ -498,4 +498,81 @@ test("an unnamed companion timer gets the card's usual name, not the list's", as
   subs[0].callback({ type: "timers", timers: [item({ created_duration: 7200, total_duration: 7200, remaining: 7000 })] });
   card._updateTimers();
   assert.equal(card._timers[0].label, "2h Timer");
+});
+
+// Kiosk Satellite stops filtering updates for the whole view when a card lists
+// every state, so hass.states may only be read by ID.
+function unlistable(states) {
+  return new Proxy(states, { ownKeys() { throw new Error("listed every state"); } });
+}
+
+async function renderUnlistable(config, { states, entities }) {
+  const { card, subs } = makeCard(config, { companion: false });
+  card.hass = { ...card.hass, states: unlistable(states), entities, devices: {}, areas: {} };
+  document.body.append(card);
+  await card.updateComplete;
+  card._discoveryCache = null;
+  card._updateTimers();
+  await card.updateComplete;
+  card.remove();
+  return { card, subs };
+}
+
+const COMPANION_STATE = { state: "0", attributes: { friendly_name: "Simple Timer Card Timers", supported_features: 255, simple_timer_card_api: 1 } };
+const KITCHEN_LIST = { state: "0", attributes: { friendly_name: "Kitchen Timers", supported_features: 63 } };
+
+test("rendering and discovery never list every state", async () => {
+  const config = { storage: "integration", auto_discover_timer_lists: true };
+  const RENAMED = "sensor.my_house_timers";
+  const kitchen = { "timer_list.kitchen": KITCHEN_LIST };
+  const registered = { "timer_list.kitchen": { platform: "esphome" }, "timer_list.gone": { platform: "esphome" } };
+
+  const { card } = await renderUnlistable(config, {
+    states: { ...kitchen, [RENAMED]: COMPANION_STATE },
+    entities: { ...registered, [RENAMED]: { platform: "simple_timer_card" }, "sensor.other": { platform: "mqtt" } },
+  });
+  assert.equal(card._companionList(), RENAMED, "a renamed companion is found");
+  assert.deepEqual(card._knownTimerLists, [RENAMED, "timer_list.kitchen"], "a registered list without a state is skipped");
+
+  const without = await renderUnlistable(config, { states: kitchen, entities: registered });
+  assert.equal(without.card._companionList(), null, "no companion is not a reason to list every state");
+  assert.deepEqual(without.card._knownTimerLists, ["timer_list.kitchen"]);
+
+  without.card.hass = { ...without.card.hass, states: unlistable({ ...kitchen, [RENAMED]: COMPANION_STATE }), entities: { ...registered, [RENAMED]: { platform: "simple_timer_card" } } };
+  assert.equal(without.card._companionList(), RENAMED, "a companion installed later is found");
+});
+
+test("Alexa, Google, satellites and announcing on a speaker never list every state", async () => {
+  const { card } = await renderUnlistable({
+    auto_discover_alexa: true, auto_discover_google: true, auto_discover_voice_satellites: true,
+    pinned_timers: [{ id: "p", name: "Laundry", duration: "5m", on_finish: { announce: "media_player.sonos" } }],
+  }, {
+    states: {
+      "sensor.echo_next_timer": { state: "unknown", attributes: { sorted_active: "[]" } },
+      "sensor.echo_temperature": { state: "20", attributes: {} },
+      "sensor.nest_timers": { state: "unknown", attributes: { timers: [{ timer_id: "g1", fire_time: 1, duration: "0:05:00" }] } },
+      "assist_satellite.tablet": { state: "idle", attributes: { active_timers: [] } },
+      "assist_satellite.other": { state: "idle", attributes: {} },
+      "media_player.sonos": { state: "idle", attributes: { friendly_name: "Sonos", supported_features: 512 } },
+      "tts.piper": { state: "unknown", attributes: {} },
+    },
+    entities: {
+      "sensor.echo_next_timer": { platform: "alexa_media" }, "sensor.echo_temperature": { platform: "alexa_media" },
+      "sensor.nest_timers": { platform: "google_home" }, "assist_satellite.tablet": { platform: "voice_satellite" },
+      "assist_satellite.other": { platform: "esphome" }, "media_player.sonos": { platform: "sonos" }, "tts.piper": { platform: "wyoming" },
+    },
+  });
+  card._discoveryCache = null;
+  assert.deepEqual(card._discoverTimerEntities().map((e) => [e.entity, e.mode]).sort(), [
+    ["assist_satellite.tablet", "voice_satellite"], ["sensor.echo_next_timer", "alexa"], ["sensor.nest_timers", "google"],
+  ]);
+  assert.equal(card._canAnnounceOn("media_player.sonos"), true);
+});
+
+test("without an entity registry the card still finds everything in the states", () => {
+  const { card } = makeCard({ storage: "integration", auto_discover_timer_lists: true }, { states: { "timer_list.kitchen": KITCHEN_LIST } });
+  assert.equal(card.hass.entities, undefined);
+  card._updateTimers();
+  assert.equal(card._companionList(), LIST);
+  assert.deepEqual(card._knownTimerLists, [LIST, "timer_list.kitchen"]);
 });

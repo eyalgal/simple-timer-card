@@ -488,3 +488,19 @@ test("a pinned timer can control a device, say a command or announce when it end
   assert.equal(events.at(-1).pinned_timers[0].name, "Pasta");
 });
 
+
+test("the language follows Home Assistant until one is picked, and Automatic goes back", async () => {
+  const { editor, events } = await mount({ language: "de" });
+  const select = control(editor, "language");
+  assert.equal(select.value, "de");
+  editor._selectChanged({ target: select, detail: { value: "auto" }, stopPropagation() {} });
+  await editor.updateComplete;
+  assert.equal("language" in events.at(-1), false, "Automatic removes language from the YAML");
+  assert.equal(control(editor, "language").value, "auto");
+
+  const card = document.createElement("simple-timer-card");
+  card.setConfig({ language: "auto" });
+  card.hass = { language: "he", states: {} };
+  assert.equal(card._localize("snooze"), "נודניק");
+  assert.equal(card._isRTL(), true, "auto follows the user's Home Assistant language");
+});

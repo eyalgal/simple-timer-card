@@ -112,7 +112,7 @@ show_active_header: true
 | `layout`             | string  | `horizontal`     | Card layout when no timers are running: `horizontal` or `vertical`                           |
 | `style`              | string  | `bar_horizontal` | Active timer style: `bar_horizontal`, `bar_vertical`, `fill_horizontal`, `fill_vertical`, `circle_vertical`, `circle_horizontal`, `flipdown_vertical` (big flip-clock digits, two rows per timer) or `flipdown_horizontal` (flip-clock digits in one row). See [Flipdown](#flipdown). |
 | `progress_mode`      | string  | `drain`          | How the progress indicator fills: `drain`, `fill`, or `milestones` (bar styles only)         |
-| `language`           | string  | auto             | UI language. Defaults to your Home Assistant language. See [Language support](#-language-support). |
+| `language`           | string  | auto             | UI language. Leave it out (or `auto`) to follow each user's Home Assistant language; set a code to use one language for everyone. See [Language support](#-language-support). |
 | `show_active_header` | boolean | `true`           | Show the "Active Timers" heading above running timers                                        |
 | `hide_when_empty`    | boolean | `false`          | Hide the whole card while there are no timers. It reappears when one starts. Pinned timers keep it visible, and it always shows while you edit the dashboard. |
 | `max_rows`           | number  | all              | Show this many timers. A small **+N ⌄** chip shows the rest. It sits next to *Active Timers* or the card title, so it adds no height; a card with neither shows it below the rows. |
@@ -229,6 +229,10 @@ stops ringing on the speaker. Dismissing an Alexa timer only hides it on the
 card; the speaker keeps ringing. The Alexa Media Player
 or Google Home integration must already expose the timer sensors in Home Assistant.
 
+Discovery looks at the entities these integrations create. A sensor you made
+yourself with the same attributes, or one mirrored from another Home Assistant,
+isn't picked up; list it under `entities:`.
+
 ### Per-source icon and colour
 
 Discovered timers have no per-entity options, so `source_styles` sets a default
@@ -302,7 +306,9 @@ type: custom:simple-timer-card
 auto_discover_voice_satellites: true
 ```
 
-If that integration moves to timer lists, use [Voice timers](#-voice-timers-timer-lists) instead.
+The [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) app has a timer
+list, so use `auto_discover_timer_lists` for it instead. See
+[Voice timers](#-voice-timers-timer-lists).
 
 ### Count-up rows
 
@@ -989,6 +995,12 @@ Look for a *Timers* entity on the device page. Until then, use the
 > **Snooze** on the card turn it off, so the ringing stops. The card's own
 > clean-up after `expire_keep_for` leaves a ringing device alone.
 
+> **Kiosk Satellite.** Tablets running the
+> [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) app get a timer list
+> from Home Assistant 2026.12, with timers set by voice and by hand. **Dismiss** and
+> **Snooze** on the card also stop the kiosk ringing. You don't need its *VS Timers*
+> and *VS Next timer* sensors on the card.
+
 ```yaml
 type: custom:simple-timer-card
 auto_discover_timer_lists: true
@@ -1376,7 +1388,7 @@ The card supports multiple UI languages:
 language: de
 ```
 
-If no language is set, the card automatically uses your Home Assistant language. Additional languages are welcome via contributions.
+If no language is set, the card uses each user's Home Assistant language, so people on the same dashboard can each see their own. Setting `language` uses that language for everyone; choose **Automatic** in the editor (or remove `language`) to go back. A language the card doesn't have falls back to English. Additional languages are welcome via contributions.
 
 ---
 
