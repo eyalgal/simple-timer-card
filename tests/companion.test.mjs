@@ -301,13 +301,17 @@ test("every localized key exists in every language", () => {
   const used = new Set([...source.matchAll(/_localize\("([a-z0-9_]+)"\)/g)].map((m) => m[1]));
   const block = source.slice(source.indexOf("const TRANSLATIONS = {"), source.indexOf("\n};", source.indexOf("const TRANSLATIONS = {")));
   const languages = [...block.matchAll(/\n  ([a-z]{2}): \{/g)].map((m) => m[1]);
-  assert.equal(languages.length, 10);
+  assert.equal(languages.length, 12);
+  const placeholders = (text) => [...text.matchAll(/([a-z_]+): "([^"\\]*\{[^"]*)"/g)].map(([, key, value]) => `${key}:${[...value.matchAll(/\{\w+\}/g)].sort().join()}`).sort();
+  let english;
   for (const [index, lang] of languages.entries()) {
     const start = block.indexOf(`\n  ${lang}: {`);
     const end = index + 1 < languages.length ? block.indexOf(`\n  ${languages[index + 1]}: {`) : block.length;
     const text = block.slice(start, end);
     const missing = [...used].filter((key) => !new RegExp(`[\\s,{]${key}:`).test(text));
     assert.deepEqual(missing, [], `${lang} is missing keys`);
+    english ||= placeholders(text);
+    assert.deepEqual(placeholders(text), english, `${lang} changes a placeholder`);
   }
 });
 
@@ -575,4 +579,12 @@ test("without an entity registry the card still finds everything in the states",
   card._updateTimers();
   assert.equal(card._companionList(), LIST);
   assert.deepEqual(card._knownTimerLists, [LIST, "timer_list.kitchen"]);
+});
+
+test("regional codes use Portuguese and Simplified Chinese, and Traditional Chinese stays in English", () => {
+  const { card } = makeCard();
+  for (const [language, expected] of [["pt", "Adiar"], ["pt-BR", "Adiar"], ["zh-Hans", "稍后提醒"], ["zh-CN", "稍后提醒"], ["zh-Hant", "Snooze"], ["zh-TW", "Snooze"]]) {
+    card.hass = { ...card.hass, language };
+    assert.equal(card._localize("snooze"), expected, language);
+  }
 });
