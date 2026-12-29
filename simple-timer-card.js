@@ -105,12 +105,12 @@ function editDurationDigits(digits, key) {
  *
  * Author: eyalgal
  * License: MIT
- * Version: 3.2.1
+ * Version: 3.2.2
  * For more information, visit: https://github.com/eyalgal/simple-timer-card
  */
 
 
-const cardVersion="3.2.1";
+const cardVersion="3.2.2";
 
 const DAY_IN_MS = 86400000;
 const YEAR_IN_MS = 365 * DAY_IN_MS;
@@ -583,7 +583,7 @@ const TRANSLATIONS = {
     hour: "ora", hours: "ore", minute: "minuto", minutes: "minuti",
     second: "secondo", seconds: "secondi",
     more_timers: "+{n} altri", show_less: "Mostra meno", when_done: "Al termine",
-    just_a_timer: "Solo un timer", this_card: "Questa scheda", then_action: "poi {action}", run_command: "Comando",    just_a_timer: "Solo un timer", this_card: "Questa scheda", then_action: "poi {action}", run_command: "Comando", sample_timers: "Timer di esempio, solo nell'anteprima dell'editor", kitchen_echo: "Echo della cucina", heater: "Riscaldamento", space_heater: "Stufetta",
+    just_a_timer: "Solo un timer", this_card: "Questa scheda", then_action: "poi {action}", run_command: "Comando", sample_timers: "Timer di esempio, solo nell'anteprima dell'editor", kitchen_echo: "Echo della cucina", heater: "Riscaldamento", space_heater: "Stufetta",
     put_on_speaker: "Metti su un altoparlante", choose_speaker: "Scegli un altoparlante", announce_title: "Annuncia su un altoparlante", announce_desc: "Dì qualcosa su qualsiasi altoparlante al termine", announce_on: "Annuncia su {speaker}", announce_message: "Cosa dire (facoltativo)", announce_plain: "Il timer è terminato", announce_named: "{name} è terminato",
     search_targets: "Cerca altoparlanti o stanze",
     speakers: "Altoparlanti", phones: "Telefoni",
@@ -634,7 +634,7 @@ const TRANSLATIONS = {
     hour: "heure", hours: "heures", minute: "minute", minutes: "minutes",
     second: "seconde", seconds: "secondes",
     more_timers: "+{n} de plus", show_less: "Afficher moins", when_done: "À la fin",
-    just_a_timer: "Juste un minuteur", this_card: "Cette carte", then_action: "puis {action}", run_command: "Commande",    just_a_timer: "Juste un minuteur", this_card: "Cette carte", then_action: "puis {action}", run_command: "Commande", sample_timers: "Minuteurs d'exemple, uniquement dans l'aperçu de l'éditeur", kitchen_echo: "Echo de la cuisine", heater: "Chauffage", space_heater: "Radiateur d'appoint",
+    just_a_timer: "Juste un minuteur", this_card: "Cette carte", then_action: "puis {action}", run_command: "Commande", sample_timers: "Minuteurs d'exemple, uniquement dans l'aperçu de l'éditeur", kitchen_echo: "Echo de la cuisine", heater: "Chauffage", space_heater: "Radiateur d'appoint",
     put_on_speaker: "Mettre sur une enceinte", choose_speaker: "Choisir une enceinte", announce_title: "Annoncer sur une enceinte", announce_desc: "Dire quelque chose sur n'importe quelle enceinte à la fin", announce_on: "Annoncer sur {speaker}", announce_message: "Quoi dire (facultatif)", announce_plain: "Votre minuteur est terminé", announce_named: "{name} est terminé",
     search_targets: "Rechercher des enceintes ou des pièces",
     speakers: "Enceintes", phones: "Téléphones",
@@ -853,8 +853,221 @@ const TRANSLATIONS = {
     keep_mode: "Behåll läge", mode_to_temp: "{mode} till {temp}", value_on: "På", value_off: "Av", temp_low: "Värm till", temp_high: "Kyl till",
     input_end_time: "Sluttid", ends_at: "slutar {time}", would_end_at: "skulle sluta {time}", until_time: "Till {time}", in_time: "om {t}", end_time_past: "Välj en tid i framtiden",
     close: "Stäng",
+  },
+  pt: {
+    no_timers: "Sem temporizadores",
+    timer_name_optional: "Nome do temporizador (opcional)",
+    click_to_start: "Tocar para iniciar",
+    no_active_timers: "Nenhum temporizador ativo",
+    active_timers: "Temporizadores ativos",
+    add: "Adicionar",
+    custom: "Outro",
+    input_stepper: "Botões",
+    input_keypad: "Teclado",
+    duration_input: "Introduzir duração",
+    clear: "Limpar",
+    backspace: "Apagar o último dígito",
+    cancel: "Cancelar",
+    save: "Guardar",
+    start: "Iniciar",
+    snooze: "Adiar",
+    dismiss: "Dispensar",
+    ready: "Pronto",
+    paused: "Em pausa",
+    times_up: "Acabou o tempo!",
+    timer: "Temporizador",
+    hour_ago: "há {n} hora",
+    hours_ago: "há {n} horas",
+    minute_ago: "há {n} minuto",
+    minutes_ago: "há {n} minutos",
+    second_ago: "há {n} segundo",
+    seconds_ago: "há {n} segundos",
+    h: "h", m: "m", s: "s", d: "d",
+    w_short: "sem", mo_short: "mês", y_short: "a",
+    day: "dia", days: "dias", week: "semana", weeks: "semanas",
+    month: "mês", months: "meses", year: "ano", years: "anos",
+    hour: "hora", hours: "horas", minute: "minuto", minutes: "minutos",
+    second: "segundo", seconds: "segundos",
+    more_timers: "+{n} mais", show_less: "Mostrar menos", when_done: "Ao terminar",
+    just_a_timer: "Só um temporizador", this_card: "Este cartão", then_action: "depois {action}", run_command: "Comando", sample_timers: "Temporizadores de exemplo, só na pré-visualização do editor", kitchen_echo: "Echo da cozinha", heater: "Aquecedor", space_heater: "Aquecedor portátil",
+    put_on_speaker: "Pôr num altifalante", choose_speaker: "Escolher um altifalante", announce_title: "Anunciar num altifalante", announce_desc: "Dizer algo em qualquer altifalante quando terminar", announce_on: "Anunciar em {speaker}", announce_message: "O que dizer (opcional)", announce_plain: "O temporizador terminou", announce_named: "{name}: o tempo terminou",
+    search_targets: "Pesquisar altifalantes ou áreas",
+    speakers: "Altifalantes", phones: "Telefones",
+    control_device: "Dispositivo", command_placeholder: "p. ex. desligar o purificador de ar", choose_device: "Dispositivo", choose_action: "Ação",
+    needs_companion: "Instale a integração Simple Timer Card para executar ações quando os temporizadores terminam.", timer_start_failed: "Não foi possível iniciar o temporizador: {error}", action_not_supported: "Este temporizador não permite isso.", group_other: "Outros",
+    group_voice: "Voz", group_pinned: "Fixados", group_since: "Desde", group_template: "Modelo",
+    group_sensors: "Sensores", group_timers: "Temporizadores", since: "há {t}",
+    add_action: "Fazer algo quando terminar", when_it_ends: "Quando terminar", control_device_title: "Controlar um dispositivo",
+    control_device_desc: "Ligar ou desligar, abrir, trancar e mais", run_command_title: "Dizer um comando", run_command_desc: "Tudo o que pediria ao Assist, p. ex. \"desligar o purificador\"",
+    quick_actions: "Ações rápidas", search_devices: "Pesquisar por nome ou área", what_to_do: "O que deve fazer?",
+    type_to_search: "Escreva um nome ou uma área para encontrar um dispositivo", back: "Voltar", done: "Concluído",
+    keep_mode: "Manter o modo", mode_to_temp: "{mode} a {temp}", value_on: "Ligado", value_off: "Desligado", temp_low: "Aquecer até", temp_high: "Arrefecer até",
+    input_end_time: "Hora de fim", ends_at: "termina: {time}", would_end_at: "terminaria: {time}", until_time: "Até {time}", in_time: "em {t}", end_time_past: "Escolha uma hora no futuro",
+    close: "Fechar",
+  },
+  "pt-br": {
+    no_timers: "Sem temporizadores",
+    timer_name_optional: "Nome do temporizador (opcional)",
+    click_to_start: "Toque para iniciar",
+    no_active_timers: "Nenhum temporizador ativo",
+    active_timers: "Temporizadores ativos",
+    add: "Adicionar",
+    custom: "Outro",
+    input_stepper: "Botões",
+    input_keypad: "Teclado",
+    duration_input: "Digitar duração",
+    clear: "Limpar",
+    backspace: "Apagar o último dígito",
+    cancel: "Cancelar",
+    save: "Salvar",
+    start: "Iniciar",
+    snooze: "Adiar",
+    dismiss: "Dispensar",
+    ready: "Pronto",
+    paused: "Pausado",
+    times_up: "O tempo acabou!",
+    timer: "Temporizador",
+    hour_ago: "há {n} hora",
+    hours_ago: "há {n} horas",
+    minute_ago: "há {n} minuto",
+    minutes_ago: "há {n} minutos",
+    second_ago: "há {n} segundo",
+    seconds_ago: "há {n} segundos",
+    h: "h", m: "m", s: "s", d: "d",
+    w_short: "sem", mo_short: "mês", y_short: "a",
+    day: "dia", days: "dias", week: "semana", weeks: "semanas",
+    month: "mês", months: "meses", year: "ano", years: "anos",
+    hour: "hora", hours: "horas", minute: "minuto", minutes: "minutos",
+    second: "segundo", seconds: "segundos",
+    more_timers: "+{n} mais", show_less: "Mostrar menos", when_done: "Ao terminar",
+    just_a_timer: "Só um temporizador", this_card: "Este cartão", then_action: "depois {action}", run_command: "Comando", sample_timers: "Temporizadores de exemplo, só na prévia do editor", kitchen_echo: "Echo da cozinha", heater: "Aquecedor", space_heater: "Aquecedor portátil",
+    put_on_speaker: "Colocar em um alto-falante", choose_speaker: "Escolher um alto-falante", announce_title: "Anunciar em um alto-falante", announce_desc: "Dizer algo em qualquer alto-falante quando terminar", announce_on: "Anunciar em {speaker}", announce_message: "O que dizer (opcional)", announce_plain: "Seu temporizador terminou", announce_named: "{name}: o tempo terminou",
+    search_targets: "Buscar alto-falantes ou áreas",
+    speakers: "Alto-falantes", phones: "Celulares",
+    control_device: "Dispositivo", command_placeholder: "ex.: desligar o purificador de ar", choose_device: "Dispositivo", choose_action: "Ação",
+    needs_companion: "Instale a integração Simple Timer Card para executar ações quando os temporizadores terminarem.", timer_start_failed: "Não foi possível iniciar o temporizador: {error}", action_not_supported: "Este temporizador não permite isso.", group_other: "Outros",
+    group_voice: "Voz", group_pinned: "Fixados", group_since: "Desde", group_template: "Modelo",
+    group_sensors: "Sensores", group_timers: "Temporizadores", since: "há {t}",
+    add_action: "Fazer algo quando terminar", when_it_ends: "Quando terminar", control_device_title: "Controlar um dispositivo",
+    control_device_desc: "Ligar ou desligar, abrir, trancar e mais", run_command_title: "Dizer um comando", run_command_desc: "Qualquer coisa que você pediria ao Assist, ex.: \"desligar o purificador\"",
+    quick_actions: "Ações rápidas", search_devices: "Buscar por nome ou área", what_to_do: "O que ele deve fazer?",
+    type_to_search: "Digite um nome ou uma área para encontrar um dispositivo", back: "Voltar", done: "Concluído",
+    keep_mode: "Manter o modo", mode_to_temp: "{mode} a {temp}", value_on: "Ligado", value_off: "Desligado", temp_low: "Aquecer até", temp_high: "Resfriar até",
+    input_end_time: "Hora de término", ends_at: "termina: {time}", would_end_at: "terminaria: {time}", until_time: "Até {time}", in_time: "em {t}", end_time_past: "Escolha um horário no futuro",
+    close: "Fechar",
+  },
+  zh: {
+    no_timers: "没有计时器",
+    timer_name_optional: "计时器名称（可选）",
+    click_to_start: "点击开始",
+    no_active_timers: "没有正在运行的计时器",
+    active_timers: "运行中的计时器",
+    add: "添加",
+    custom: "自定义",
+    input_stepper: "按钮",
+    input_keypad: "数字键盘",
+    duration_input: "输入时长",
+    clear: "清除",
+    backspace: "删除最后一位数字",
+    cancel: "取消",
+    save: "保存",
+    start: "开始",
+    snooze: "稍后提醒",
+    dismiss: "关闭提醒",
+    ready: "就绪",
+    paused: "已暂停",
+    times_up: "时间到！",
+    timer: "计时器",
+    hour_ago: "{n} 小时前",
+    hours_ago: "{n} 小时前",
+    minute_ago: "{n} 分钟前",
+    minutes_ago: "{n} 分钟前",
+    second_ago: "{n} 秒前",
+    seconds_ago: "{n} 秒前",
+    h: "小时", m: "分钟", s: "秒", d: "天",
+    w_short: "周", mo_short: "个月", y_short: "年",
+    day: "天", days: "天", week: "周", weeks: "周",
+    month: "个月", months: "个月", year: "年", years: "年",
+    hour: "小时", hours: "小时", minute: "分钟", minutes: "分钟",
+    second: "秒", seconds: "秒",
+    more_timers: "还有 {n} 个", show_less: "收起", when_done: "完成后",
+    just_a_timer: "仅计时", this_card: "此卡片", then_action: "然后{action}", run_command: "命令", sample_timers: "示例计时器，仅在编辑器预览中显示", kitchen_echo: "厨房 Echo", heater: "暖气", space_heater: "取暖器",
+    put_on_speaker: "在音箱上计时", choose_speaker: "选择音箱", announce_title: "在音箱上播报", announce_desc: "结束时在任意音箱上播报一句话", announce_on: "在{speaker}上播报", announce_message: "播报内容（可选）", announce_plain: "计时结束", announce_named: "{name}时间到了",
+    search_targets: "搜索音箱或房间",
+    speakers: "音箱", phones: "手机",
+    control_device: "设备", command_placeholder: "例如：关闭空气净化器", choose_device: "设备", choose_action: "操作",
+    needs_companion: "安装 Simple Timer Card 集成后，可在计时结束时执行操作。", timer_start_failed: "无法启动计时器：{error}", action_not_supported: "此计时器不支持该操作。", group_other: "其他",
+    group_voice: "语音", group_pinned: "已固定", group_since: "已过时间", group_template: "模板",
+    group_sensors: "传感器", group_timers: "计时器", since: "{t}前",
+    add_action: "结束时执行操作", when_it_ends: "结束时", control_device_title: "控制设备",
+    control_device_desc: "打开、关闭、上锁等", run_command_title: "说出命令", run_command_desc: "任何可以对 Assist 说的话，例如“关闭净化器”",
+    quick_actions: "快捷操作", search_devices: "按名称或房间搜索", what_to_do: "要执行什么操作？",
+    type_to_search: "输入名称或房间来查找设备", back: "返回", done: "完成",
+    keep_mode: "保持当前模式", mode_to_temp: "{mode}至 {temp}", value_on: "开", value_off: "关", temp_low: "制热至", temp_high: "制冷至",
+    input_end_time: "结束时间", ends_at: "{time} 结束", would_end_at: "继续后将于 {time} 结束", until_time: "至 {time}", in_time: "{t}后", end_time_past: "请选择将来的时间",
+    close: "关闭",
+  },
+  "zh-hant": {
+    no_timers: "沒有計時器",
+    timer_name_optional: "計時器名稱（選填）",
+    click_to_start: "點一下開始",
+    no_active_timers: "沒有執行中的計時器",
+    active_timers: "執行中的計時器",
+    add: "新增",
+    custom: "自訂",
+    input_stepper: "按鈕",
+    input_keypad: "數字鍵盤",
+    duration_input: "輸入時間長度",
+    clear: "清除",
+    backspace: "刪除最後一位數字",
+    cancel: "取消",
+    save: "儲存",
+    start: "開始",
+    snooze: "稍後提醒",
+    dismiss: "關閉提醒",
+    ready: "就緒",
+    paused: "已暫停",
+    times_up: "時間到！",
+    timer: "計時器",
+    hour_ago: "{n} 小時前",
+    hours_ago: "{n} 小時前",
+    minute_ago: "{n} 分鐘前",
+    minutes_ago: "{n} 分鐘前",
+    second_ago: "{n} 秒前",
+    seconds_ago: "{n} 秒前",
+    h: "小時", m: "分鐘", s: "秒", d: "天",
+    w_short: "週", mo_short: "個月", y_short: "年",
+    day: "天", days: "天", week: "週", weeks: "週",
+    month: "個月", months: "個月", year: "年", years: "年",
+    hour: "小時", hours: "小時", minute: "分鐘", minutes: "分鐘",
+    second: "秒", seconds: "秒",
+    more_timers: "還有 {n} 個", show_less: "收合", when_done: "完成後",
+    just_a_timer: "僅計時", this_card: "此卡片", then_action: "然後{action}", run_command: "指令", sample_timers: "範例計時器，僅在編輯器預覽中顯示", kitchen_echo: "廚房 Echo", heater: "暖氣", space_heater: "電暖器",
+    put_on_speaker: "在喇叭上計時", choose_speaker: "選擇喇叭", announce_title: "在喇叭上播報", announce_desc: "結束時在任一喇叭上播報一句話", announce_on: "在{speaker}上播報", announce_message: "播報內容（選填）", announce_plain: "計時結束", announce_named: "{name}時間到了",
+    search_targets: "搜尋喇叭或房間",
+    speakers: "喇叭", phones: "手機",
+    control_device: "裝置", command_placeholder: "例如：關閉空氣清淨機", choose_device: "裝置", choose_action: "動作",
+    needs_companion: "安裝 Simple Timer Card 整合後，即可在計時結束時執行動作。", timer_start_failed: "無法啟動計時器：{error}", action_not_supported: "此計時器不支援該動作。", group_other: "其他",
+    group_voice: "語音", group_pinned: "已釘選", group_since: "已經過時間", group_template: "範本",
+    group_sensors: "感測器", group_timers: "計時器", since: "{t}前",
+    add_action: "結束時執行動作", when_it_ends: "結束時", control_device_title: "控制裝置",
+    control_device_desc: "開啟、關閉、上鎖等", run_command_title: "說出指令", run_command_desc: "任何可以對 Assist 說的話，例如「關閉清淨機」",
+    quick_actions: "快速動作", search_devices: "依名稱或房間搜尋", what_to_do: "要執行什麼動作？",
+    type_to_search: "輸入名稱或房間來尋找裝置", back: "返回", done: "完成",
+    keep_mode: "維持目前模式", mode_to_temp: "{mode}至 {temp}", value_on: "開", value_off: "關", temp_low: "加熱至", temp_high: "冷卻至",
+    input_end_time: "結束時間", ends_at: "{time} 結束", would_end_at: "繼續後將於 {time} 結束", until_time: "至 {time}", in_time: "{t}後", end_time_past: "請選擇未來的時間",
+    close: "關閉",
   }
 };
+
+// The TRANSLATIONS key for a language code: pt-BR and Traditional Chinese have
+// texts of their own, other regions use the plain language.
+function _languageKey(code) {
+  const [lang, ...region] = String(code).toLowerCase().split(/[-_]/);
+  if (lang === "pt" && region.includes("br")) return "pt-br";
+  if (lang === "zh" && region.some((part) => ["hant", "tw", "hk", "mo"].includes(part))) return "zh-hant";
+  return lang;
+}
 
 console.info(
   `%c SIMPLE-TIMER-CARD %c v${cardVersion} `,
@@ -904,7 +1117,7 @@ class SimpleTimerCard extends i$3 {
   _language() {
     const set = this._config?.language;
     const raw = set && set !== "auto" ? set : (this.hass?.language || "en");
-    return String(raw).toLowerCase().split(/[-_]/)[0];
+    return _languageKey(raw);
   }
 
   _localize(key) {
@@ -9109,8 +9322,12 @@ _pinnedTimerValueChanged(ev, index) {
         { value: "it", label: "Italiano" },
         { value: "nl", label: "Nederlands" },
         { value: "pl", label: "Polski" },
+        { value: "pt", label: "Português" },
+        { value: "pt-BR", label: "Português (Brasil)" },
         { value: "sv", label: "Svenska" },
         { value: "he", label: "עברית" },
+        { value: "zh-Hans", label: "简体中文" },
+        { value: "zh-Hant", label: "繁體中文" },
       ],
       sort_by: [
         { value: "time_left", label: "Time left" },
@@ -9261,7 +9478,7 @@ _pinnedTimerValueChanged(ev, index) {
           <mwc-list-item value="milestones">Milestones (bar styles only)</mwc-list-item>
         </ha-select>
 
-        <ha-select label="Language" helper="Automatic follows each user's Home Assistant language. Pick one to use it for everyone." naturalMenuWidth fixedMenuPosition .value=${this._config.language && this._config.language !== "auto" ? String(this._config.language).toLowerCase().split(/[-_]/)[0] : "auto"} .configValue=${"language"} .options=${SELECT_OPTIONS.language} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
+        <ha-select label="Language" helper="Automatic follows each user's Home Assistant language. Pick one to use it for everyone." naturalMenuWidth fixedMenuPosition .value=${this._config.language && this._config.language !== "auto" ? SELECT_OPTIONS.language.find((o) => _languageKey(o.value) === _languageKey(this._config.language))?.value : "auto"} .configValue=${"language"} .options=${SELECT_OPTIONS.language} @selected=${this._selectChanged} @closed=${(e) => e.stopPropagation()}>
           <mwc-list-item value="auto">Automatic (Home Assistant language)</mwc-list-item>
           <mwc-list-item value="en">English</mwc-list-item>
           <mwc-list-item value="de">Deutsch</mwc-list-item>
@@ -9273,6 +9490,10 @@ _pinnedTimerValueChanged(ev, index) {
           <mwc-list-item value="pl">Polski</mwc-list-item>
           <mwc-list-item value="nl">Nederlands</mwc-list-item>
           <mwc-list-item value="sv">Svenska</mwc-list-item>
+          <mwc-list-item value="pt">Português</mwc-list-item>
+          <mwc-list-item value="pt-BR">Português (Brasil)</mwc-list-item>
+          <mwc-list-item value="zh-Hans">简体中文</mwc-list-item>
+          <mwc-list-item value="zh-Hant">繁體中文</mwc-list-item>
         </ha-select>
       </div>
 

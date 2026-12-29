@@ -498,6 +498,10 @@ test("the language follows Home Assistant until one is picked, and Automatic goe
   assert.equal("language" in events.at(-1), false, "Automatic removes language from the YAML");
   assert.equal(control(editor, "language").value, "auto");
 
+  for (const [language, shown] of [["pt-br", "pt-BR"], ["zh", "zh-Hans"], ["zh-TW", "zh-Hant"]]) {
+    assert.equal(control((await mount({ language })).editor, "language").value, shown, language);
+  }
+
   const card = document.createElement("simple-timer-card");
   card.setConfig({ language: "auto" });
   card.hass = { language: "he", states: {} };
