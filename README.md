@@ -65,8 +65,8 @@ helpers, MQTT, or timers the card creates itself.
 * **Simple editor**: the essentials up front, everything else under
   **Advanced**
 * **Theme aware and multilingual**: English, German, Spanish, Danish, Italian,
-  French, Hebrew (RTL), Polish, Dutch, Swedish, Portuguese and
-  Chinese (Simplified)
+  French, Hebrew (RTL), Polish, Dutch, Swedish, Portuguese
+  (Portugal and Brazil) and Chinese (Simplified and Traditional)
 
 ---
 

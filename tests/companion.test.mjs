@@ -300,8 +300,8 @@ test("every localized key exists in every language", () => {
   const source = readFileSync(new URL("../src/simple-timer-card.js", import.meta.url), "utf8");
   const used = new Set([...source.matchAll(/_localize\("([a-z0-9_]+)"\)/g)].map((m) => m[1]));
   const block = source.slice(source.indexOf("const TRANSLATIONS = {"), source.indexOf("\n};", source.indexOf("const TRANSLATIONS = {")));
-  const languages = [...block.matchAll(/\n  ([a-z]{2}): \{/g)].map((m) => m[1]);
-  assert.equal(languages.length, 12);
+  const languages = [...block.matchAll(/\n  ([a-z]{2}|"[a-z-]+"): \{/g)].map((m) => m[1]);
+  assert.equal(languages.length, 14);
   const placeholders = (text) => [...text.matchAll(/([a-z_]+): "([^"\\]*\{[^"]*)"/g)].map(([, key, value]) => `${key}:${[...value.matchAll(/\{\w+\}/g)].sort().join()}`).sort();
   let english;
   for (const [index, lang] of languages.entries()) {
@@ -581,10 +581,10 @@ test("without an entity registry the card still finds everything in the states",
   assert.deepEqual(card._knownTimerLists, [LIST, "timer_list.kitchen"]);
 });
 
-test("regional codes use Portuguese and Simplified Chinese, and Traditional Chinese stays in English", () => {
+test("regional language codes pick the right Portuguese and Chinese", () => {
   const { card } = makeCard();
-  for (const [language, expected] of [["pt", "Adiar"], ["pt-BR", "Adiar"], ["zh-Hans", "稍后提醒"], ["zh-CN", "稍后提醒"], ["zh-Hant", "Snooze"], ["zh-TW", "Snooze"]]) {
+  for (const [language, expected] of [["pt", "Guardar"], ["pt-PT", "Guardar"], ["pt-BR", "Salvar"], ["zh", "保存"], ["zh-Hans", "保存"], ["zh-CN", "保存"], ["zh-Hant", "儲存"], ["zh-TW", "儲存"], ["zh_HK", "儲存"]]) {
     card.hass = { ...card.hass, language };
-    assert.equal(card._localize("snooze"), expected, language);
+    assert.equal(card._localize("save"), expected, language);
   }
 });

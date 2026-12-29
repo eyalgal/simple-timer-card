@@ -13,7 +13,7 @@ lives in a separate repository,
 ## Layout
 
 - `src/simple-timer-card.js`: the whole card, in one file.
-  - `TRANSLATIONS`: UI strings for twelve languages.
+  - `TRANSLATIONS`: UI strings for every language.
   - `SimpleTimerCard`: the card.
   - `SimpleTimerCardEditor`: the visual editor.
 - `simple-timer-card.js`: the build output, which Marketplace serves. It is committed.
@@ -43,8 +43,8 @@ hand.
   - a default in `setConfig`;
   - the same default in the editor's `_removeDefaultValues`, so saved YAML stays minimal;
   - an editor control (mark it `advanced` unless it's essential), and a row in CONFIGURATION.md.
-- **Translations:** every key in `TRANSLATIONS` must exist in all twelve languages
-  (en, de, es, da, it, fr, he, pl, nl, sv, pt, zh). A test enforces it. Hebrew is
+- **Translations:** every key in `TRANSLATIONS` must exist in every language
+  (en, de, es, da, it, fr, he, pl, nl, sv, pt, pt-br, zh, zh-hant). A test enforces it. Hebrew is
   right-to-left, so check layouts with `dir="rtl"`.
 - **Timer sources:** each source has a `_parse*` method that returns timer
   objects, and `_updateTimers` collects them every 250 ms.

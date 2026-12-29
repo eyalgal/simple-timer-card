@@ -1383,8 +1383,10 @@ The card supports multiple UI languages:
 * Polish (`pl`)
 * Dutch (`nl`)
 * Swedish (`sv`)
-* Portuguese (`pt`) - also used for Brazilian Portuguese
-* Chinese, Simplified (`zh`)
+* Portuguese (`pt`)
+* Portuguese, Brazil (`pt-BR`)
+* Chinese, Simplified (`zh-Hans`)
+* Chinese, Traditional (`zh-Hant`)
 
 ```yaml
 language: de
